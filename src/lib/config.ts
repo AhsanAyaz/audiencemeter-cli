@@ -4,11 +4,11 @@ const config = new Conf({
   projectName: 'audiencemeter',
   schema: {
     apiUrl: {
-      type: 'string',
+      type: 'string' as const,
       default: 'https://api.audiencemeter.pro/v1',
     },
     authToken: {
-      type: 'string',
+      type: 'string' as const,
       default: '',
     },
   },
@@ -36,4 +36,8 @@ export function clearAuthToken(): void {
 
 export function getApiUrl(): string {
   return config.get('apiUrl') as string;
+}
+
+export function setApiUrl(url: string): void {
+  config.set('apiUrl', url);
 }

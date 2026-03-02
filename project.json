@@ -6,7 +6,7 @@
     "build": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx tsc -p tsconfig.json",
+        "command": "npx tsup",
         "cwd": "apps/cli"
       },
       "outputs": ["{projectRoot}/dist"]
@@ -14,7 +14,7 @@
     "serve": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx tsx src/index.ts",
+        "command": "node --import tsx src/index.ts",
         "cwd": "apps/cli"
       }
     }

@@ -1,8 +1,8 @@
 {
   "name": "audiencemeter",
-  "version": "0.1.0",
-  "description": "AudienceMeter CLI - Manage speaker feedback sessions from the terminal",
-  "type": "commonjs",
+  "version": "0.2.0",
+  "description": "AudienceMeter CLI - Beautiful terminal UI for managing speaker feedback sessions",
+  "type": "module",
   "bin": {
     "audiencemeter": "./bin/audiencemeter.js"
   },
@@ -14,15 +14,15 @@
     "access": "public"
   },
   "dependencies": {
-    "commander": "^13.0.0",
-    "chalk": "^5.4.0",
-    "cli-table3": "^0.6.5",
-    "ora": "^8.2.0",
+    "@clack/prompts": "^1.0.1",
+    "commander": "^13.1.0",
     "conf": "^13.0.1",
-    "open": "^10.1.0"
+    "open": "^10.1.0",
+    "terminui": "^0.3.1"
   },
   "devDependencies": {
-    "typescript": "5.7.3",
-    "tsx": "^4.19.0"
+    "@types/node": "^22.0.0",
+    "tsup": "^8.5.1",
+    "typescript": "5.7.3"
   }
 }

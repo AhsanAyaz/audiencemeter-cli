@@ -1,7 +1,13 @@
 import { Command } from 'commander';
-import { createApiClient } from '../lib/api-client.js';
-import { getTemplate, getTemplateNames } from '../lib/templates.js';
-import { formatSessionDetail, formatJson } from '../lib/output.js';
+import * as p from '@clack/prompts';
+import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
+import {
+  TEMPLATES,
+  getTemplate,
+  getTemplateNames,
+} from '../lib/templates.js';
+import { color, icon, BRAND } from '../lib/theme.js';
+import { tuiKeyValue } from '../lib/tui.js';
 
 interface Project {
   id: string;
@@ -9,124 +15,224 @@ interface Project {
   [key: string]: unknown;
 }
 
-interface ProjectsResponse {
-  data?: Project[];
-  [key: string]: unknown;
-}
-
 export const createCommand = new Command('create')
   .description('Create a new feedback session')
-  .requiredOption(
-    '--template <type>',
-    `Session template (${getTemplateNames().join(', ')})`
+  .option('--template <type>', 'Session template')
+  .option('--project <name>', 'Project name')
+  .option('--name <name>', 'Session name')
+  .option('--date <date>', 'Session date (ISO format)')
+  .option(
+    '--duration <minutes>',
+    'Duration in minutes',
+    parseInt
   )
-  .requiredOption('--project <name>', 'Project name')
-  .option('--name <name>', 'Session name (defaults to project name)')
-  .option('--date <date>', 'Session date (ISO format, defaults to now)')
-  .option('--duration <minutes>', 'Duration in minutes (overrides template default)', parseInt)
   .option('--json', 'Output as JSON')
   .action(async (options) => {
-    const chalk = (await import('chalk')).default;
-    const ora = (await import('ora')).default;
+    const isInteractive =
+      !options.json && process.stdout.isTTY && !options.template;
 
-    const template = getTemplate(options.template);
-    if (!template) {
-      console.error(
-        chalk.red(
-          `Unknown template: "${options.template}". Available: ${getTemplateNames().join(', ')}`
-        )
-      );
-      process.exit(1);
+    if (isInteractive) {
+      p.intro(color.brandBold(`${BRAND.name} — Create Session`));
     }
 
-    const spinner = ora('Creating session...').start();
-
     try {
+      // ── Template selection ────────────────────────────────
+      let templateName: string = options.template;
+
+      if (!templateName) {
+        if (!isInteractive) {
+          p.log.error(
+            'Missing --template. Available: ' + getTemplateNames().join(', ')
+          );
+          process.exit(1);
+        }
+
+        const selected = await p.select({
+          message: 'What type of session?',
+          options: Object.entries(TEMPLATES).map(([key, tmpl]) => ({
+            value: key,
+            label: key.charAt(0).toUpperCase() + key.slice(1),
+            hint: tmpl.description,
+          })),
+        });
+
+        if (p.isCancel(selected)) {
+          p.cancel('Cancelled.');
+          process.exit(0);
+        }
+        templateName = selected as string;
+      }
+
+      const template = getTemplate(templateName);
+      if (!template) {
+        p.log.error(
+          `Unknown template: "${templateName}". Available: ${getTemplateNames().join(', ')}`
+        );
+        process.exit(1);
+      }
+
+      // ── Project name ──────────────────────────────────────
+      let projectName: string = options.project;
+
+      if (!projectName && isInteractive) {
+        const input = await p.text({
+          message: 'Project name?',
+          placeholder: 'DevFest 2026',
+          validate: (v) => {
+            if (!v?.trim()) return 'Project name is required';
+          },
+        });
+
+        if (p.isCancel(input)) {
+          p.cancel('Cancelled.');
+          process.exit(0);
+        }
+        projectName = input;
+      }
+
+      if (!projectName) {
+        p.log.error('Missing --project flag.');
+        process.exit(1);
+      }
+
+      // ── Session name ──────────────────────────────────────
+      let sessionName: string = options.name;
+
+      if (!sessionName && isInteractive) {
+        const input = await p.text({
+          message: 'Session name?',
+          placeholder: projectName,
+          defaultValue: projectName,
+        });
+
+        if (p.isCancel(input)) {
+          p.cancel('Cancelled.');
+          process.exit(0);
+        }
+        sessionName = input;
+      }
+
+      sessionName = sessionName || projectName;
+
+      // ── Duration ──────────────────────────────────────────
+      let duration: number = options.duration || template.durationMinutes;
+
+      if (!options.duration && isInteractive) {
+        const input = await p.text({
+          message: 'Duration (minutes)?',
+          defaultValue: String(template.durationMinutes),
+          placeholder: String(template.durationMinutes),
+          validate: (v) => {
+            const n = parseInt(v || '', 10);
+            if (isNaN(n) || n < 1) return 'Enter a valid number of minutes';
+          },
+        });
+
+        if (p.isCancel(input)) {
+          p.cancel('Cancelled.');
+          process.exit(0);
+        }
+        duration = parseInt(input, 10);
+      }
+
+      // ── Date ──────────────────────────────────────────────
+      const sessionDate = options.date
+        ? new Date(options.date).toISOString()
+        : new Date().toISOString();
+
+      // ── Create session ────────────────────────────────────
+      const s = p.spinner();
+      s.start('Creating session...');
+
       const client = createApiClient();
+      const userId = getUserIdFromToken();
 
-      // Decode JWT to get user ID
-      const { getAuthToken } = await import('../lib/config.js');
-      const token = getAuthToken();
-      const payload = JSON.parse(
-        Buffer.from(token.split('.')[1], 'base64').toString()
-      );
-      const userId = payload.sub;
-
-      // Look up or create project
-      spinner.text = 'Resolving project...';
+      // Resolve or create project
       let projectId: string | undefined;
-
       try {
-        const projectsResp = await client.get<ProjectsResponse>(
+        s.message('Resolving project...');
+        const projectsResp = await client.get<Project[] | { data: Project[] }>(
           `/users/${userId}/projects`
         );
         const projects = Array.isArray(projectsResp)
           ? projectsResp
           : projectsResp?.data || [];
+
         const existing = projects.find(
-          (p: Project) =>
-            p.name.toLowerCase() === options.project.toLowerCase()
+          (proj: Project) =>
+            proj.name.toLowerCase() === projectName.toLowerCase()
         );
 
         if (existing) {
           projectId = existing.id;
         } else {
-          // Create project
+          s.message('Creating project...');
           const newProject = await client.post<Project>(
             `/users/${userId}/projects`,
-            { name: options.project }
+            { name: projectName }
           );
           projectId = newProject.id;
         }
       } catch {
-        // If project lookup fails, continue without project ID
+        // Continue without project ID
       }
 
       // Build session payload
       const sessionBody = {
-        name: options.name || options.project,
-        date: options.date ? new Date(options.date).toISOString() : new Date().toISOString(),
-        durationMinutes: options.duration || template.durationMinutes,
+        name: sessionName,
+        date: sessionDate,
+        durationMinutes: duration,
         ratings: [...template.ratings],
         links: [...template.links],
         ...(projectId && { projectId }),
       };
 
-      spinner.text = 'Creating session...';
-      const session = await client.post<Record<string, unknown>>(
-        '/sessions',
-        sessionBody
-      );
+      s.message('Creating session...');
+      const session = (await client.post('/sessions', sessionBody)) as Record<
+        string,
+        unknown
+      >;
 
-      spinner.stop();
+      s.stop(color.success(`${icon.check} Session created!`));
 
       if (options.json) {
-        console.log(formatJson(session));
+        console.log(JSON.stringify(session, null, 2));
       } else {
-        console.log(chalk.green('\nSession created successfully!\n'));
+        console.log();
         console.log(
-          formatSessionDetail(session as Parameters<typeof formatSessionDetail>[0])
+          tuiKeyValue([
+            ['Name', color.bold(String(session.name || sessionName))],
+            ['PIN', color.pin(String(session.pin || ''))],
+            ['Template', templateName],
+            ['Duration', `${duration} minutes`],
+            ['Date', new Date(sessionDate).toLocaleString()],
+            ...(session.id
+              ? [['ID', color.dim(String(session.id))] as [string, string]]
+              : []),
+          ])
         );
-        console.log('');
+
         if (session.pin) {
-          console.log(
-            chalk.cyan(
-              `Join URL: https://app.audiencemeter.pro/audience/${session.pin}`
-            )
+          console.log();
+          p.note(
+            color.url(
+              `https://app.audiencemeter.pro/audience/${session.pin}`
+            ),
+            'Join URL'
           );
         }
+
+        p.outro('Share the PIN or URL with your audience!');
       }
     } catch (error) {
-      spinner.fail(
-        chalk.red(
-          `Failed to create session: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+      p.log.error(
+        `Failed to create session: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       if (
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        console.log(chalk.yellow('\nRun: audiencemeter auth login'));
+        p.log.warn('Run: audiencemeter auth login');
       }
       process.exit(1);
     }

@@ -1,22 +1,25 @@
 import { Command } from 'commander';
 import http from 'node:http';
 import { URL } from 'node:url';
+import * as p from '@clack/prompts';
 import { setAuthToken, clearAuthToken, getApiUrl } from '../lib/config.js';
+import { color, icon, BRAND } from '../lib/theme.js';
+import { tuiKeyValue } from '../lib/tui.js';
 
 const SUPABASE_URL = 'https://gflvvytymdmrbjpmymhb.supabase.co';
 
-export const authCommand = new Command('auth')
-  .description('Manage authentication');
+export const authCommand = new Command('auth').description(
+  'Manage authentication'
+);
 
 authCommand
   .command('login')
   .description('Log in via browser (Google OAuth)')
   .action(async () => {
-    const chalk = (await import('chalk')).default;
-    const open = (await import('open')).default;
-    const ora = (await import('ora')).default;
+    p.intro(color.brandBold(`${BRAND.name} — Login`));
 
-    const spinner = ora('Waiting for browser authentication...').start();
+    const s = p.spinner();
+    s.start('Starting local auth server...');
 
     try {
       const token = await new Promise<string>((resolve, reject) => {
@@ -27,32 +30,20 @@ authCommand
             return;
           }
 
-          const url = new URL(req.url, `http://localhost`);
+          const url = new URL(req.url, 'http://localhost');
 
           if (url.pathname === '/callback') {
-            // Supabase redirects with token in hash fragment, which is not
-            // sent to the server. Serve a page that reads the hash and
-            // sends the token to us via a query param redirect.
             res.writeHead(200, { 'Content-Type': 'text/html' });
-            res.end(`
-              <!DOCTYPE html>
-              <html>
-              <head><title>AudienceMeter CLI - Login</title></head>
-              <body>
-                <p>Processing authentication...</p>
-                <script>
-                  const hash = window.location.hash.substring(1);
-                  const params = new URLSearchParams(hash);
-                  const accessToken = params.get('access_token');
-                  if (accessToken) {
-                    window.location.href = '/token?access_token=' + encodeURIComponent(accessToken);
-                  } else {
-                    document.body.innerHTML = '<p>Authentication failed. No access token found. You can close this tab.</p>';
-                  }
-                </script>
-              </body>
-              </html>
-            `);
+            res.end(`<!DOCTYPE html>
+<html><head><title>${BRAND.name} — Login</title>
+<style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;background:#0a0a0a;color:#e5e5e5}
+.card{text-align:center;padding:2rem;border-radius:12px;background:#171717;border:1px solid #333}</style></head>
+<body><div class="card"><p>Processing authentication...</p></div>
+<script>
+const h=window.location.hash.substring(1);const p=new URLSearchParams(h);const t=p.get('access_token');
+if(t){window.location.href='/token?access_token='+encodeURIComponent(t)}
+else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authentication failed. No token found.</p><p>You can close this tab.</p>'}
+</script></body></html>`);
             return;
           }
 
@@ -60,21 +51,17 @@ authCommand
             const accessToken = url.searchParams.get('access_token');
             if (accessToken) {
               res.writeHead(200, { 'Content-Type': 'text/html' });
-              res.end(`
-                <!DOCTYPE html>
-                <html>
-                <head><title>AudienceMeter CLI - Login</title></head>
-                <body>
-                  <h2>Logged in successfully!</h2>
-                  <p>You can close this tab and return to the terminal.</p>
-                </body>
-                </html>
-              `);
+              res.end(`<!DOCTYPE html>
+<html><head><title>${BRAND.name} — Logged In</title>
+<style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;background:#0a0a0a;color:#e5e5e5}
+.card{text-align:center;padding:2rem;border-radius:12px;background:#171717;border:1px solid #333}
+.check{font-size:3rem;margin-bottom:1rem}</style></head>
+<body><div class="card"><div class="check">${icon.check}</div><h2>Logged in!</h2><p>Return to your terminal.</p></div></body></html>`);
               resolve(accessToken);
               server.close();
             } else {
               res.writeHead(400, { 'Content-Type': 'text/html' });
-              res.end('<p>Missing access token. Please try again.</p>');
+              res.end('<p>Missing access token.</p>');
             }
             return;
           }
@@ -94,13 +81,16 @@ authCommand
           const redirectUrl = `http://localhost:${port}/callback`;
           const authUrl = `${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl)}`;
 
-          spinner.text = `Opening browser for authentication (port ${port})...`;
-          open(authUrl).catch(() => {
-            spinner.info(`Open this URL in your browser:\n${authUrl}`);
-          });
+          s.message('Opening browser for authentication...');
+
+          import('open')
+            .then((m) => m.default(authUrl))
+            .catch(() => {
+              s.stop('Could not open browser automatically');
+              p.note(authUrl, 'Open this URL manually');
+            });
         });
 
-        // Timeout after 120 seconds
         setTimeout(() => {
           server.close();
           reject(new Error('Authentication timed out after 120 seconds'));
@@ -108,14 +98,22 @@ authCommand
       });
 
       setAuthToken(token);
-      spinner.succeed(chalk.green('Logged in successfully!'));
-      console.log(
-        chalk.dim('Token stored. You can now use AudienceMeter CLI commands.')
-      );
+      s.stop(color.success(`${icon.check} Logged in successfully!`));
+
+      // Show user info
+      const payload = JSON.parse(
+        Buffer.from(token.split('.')[1]!, 'base64').toString()
+      ) as { email?: string };
+
+      if (payload.email) {
+        p.log.info(`Signed in as ${color.bold(payload.email)}`);
+      }
+
+      p.outro('Token stored. You can now use AudienceMeter CLI commands.');
     } catch (error) {
-      spinner.fail(
-        chalk.red(
-          `Login failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+      s.stop(
+        color.error(
+          `${icon.cross} Login failed: ${error instanceof Error ? error.message : 'Unknown error'}`
         )
       );
       process.exit(1);
@@ -126,41 +124,39 @@ authCommand
   .command('logout')
   .description('Log out and clear stored credentials')
   .action(async () => {
-    const chalk = (await import('chalk')).default;
     clearAuthToken();
-    console.log(chalk.green('Logged out successfully.'));
+    p.log.success(`${icon.check} Logged out successfully.`);
   });
 
 authCommand
   .command('whoami')
   .description('Show current authenticated user')
   .action(async () => {
-    const chalk = (await import('chalk')).default;
-
     try {
       const { getAuthToken } = await import('../lib/config.js');
       const token = getAuthToken();
       const apiUrl = getApiUrl();
 
-      // Decode JWT payload to get user info
       const payload = JSON.parse(
-        Buffer.from(token.split('.')[1], 'base64').toString()
-      );
+        Buffer.from(token.split('.')[1]!, 'base64').toString()
+      ) as { email?: string; sub?: string };
 
-      console.log(`Email: ${chalk.bold(payload.email || 'unknown')}`);
-      console.log(`User ID: ${chalk.dim(payload.sub || 'unknown')}`);
-      console.log(`API URL: ${chalk.dim(apiUrl)}`);
+      console.log(
+        tuiKeyValue([
+          ['Email', color.bold(payload.email || 'unknown')],
+          ['User ID', color.dim(payload.sub || 'unknown')],
+          ['API URL', color.dim(apiUrl)],
+        ])
+      );
     } catch (error) {
       if (
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        console.log(chalk.yellow('Not logged in. Run: audiencemeter auth login'));
+        p.log.warn('Not logged in. Run: audiencemeter auth login');
       } else {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : 'Unknown error'}`
-          )
+        p.log.error(
+          error instanceof Error ? error.message : 'Unknown error'
         );
       }
     }
@@ -170,8 +166,6 @@ authCommand
   .command('token')
   .description('Print the current stored auth token')
   .action(async () => {
-    const chalk = (await import('chalk')).default;
-
     try {
       const { getAuthToken } = await import('../lib/config.js');
       const token = getAuthToken();
@@ -181,12 +175,10 @@ authCommand
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        console.log(chalk.yellow('Not logged in. Run: audiencemeter auth login'));
+        p.log.warn('Not logged in. Run: audiencemeter auth login');
       } else {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : 'Unknown error'}`
-          )
+        p.log.error(
+          error instanceof Error ? error.message : 'Unknown error'
         );
       }
     }

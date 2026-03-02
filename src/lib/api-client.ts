@@ -17,10 +17,7 @@ export class ApiClient {
       Authorization: this.authToken,
     };
 
-    const options: RequestInit = {
-      method,
-      headers,
-    };
+    const options: RequestInit = { method, headers };
 
     if (body !== undefined) {
       options.body = JSON.stringify(body);
@@ -31,7 +28,7 @@ export class ApiClient {
     if (!response.ok) {
       let errorMessage: string;
       try {
-        const errorBody = await response.json();
+        const errorBody = (await response.json()) as Record<string, string>;
         errorMessage =
           errorBody.message || errorBody.error || response.statusText;
       } catch {
@@ -71,4 +68,20 @@ export function createApiClient(): ApiClient {
   const baseUrl = getApiUrl();
   const authToken = getAuthToken();
   return new ApiClient(baseUrl, authToken);
+}
+
+export function getUserIdFromToken(): string {
+  const token = getAuthToken();
+  const payload = JSON.parse(
+    Buffer.from(token.split('.')[1]!, 'base64').toString()
+  ) as { sub: string };
+  return payload.sub;
+}
+
+export function getUserEmailFromToken(): string {
+  const token = getAuthToken();
+  const payload = JSON.parse(
+    Buffer.from(token.split('.')[1]!, 'base64').toString()
+  ) as { email?: string };
+  return payload.email || 'unknown';
 }
