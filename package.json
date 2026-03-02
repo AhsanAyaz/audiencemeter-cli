@@ -2,7 +2,7 @@
   "name": "audiencemeter",
   "version": "0.1.0",
   "description": "AudienceMeter CLI - Manage speaker feedback sessions from the terminal",
-  "type": "module",
+  "type": "commonjs",
   "bin": {
     "audiencemeter": "./bin/audiencemeter.js"
   },
