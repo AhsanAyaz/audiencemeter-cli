@@ -228,7 +228,7 @@ export const showCommand = new Command('show')
         console.log();
         p.note(
           color.url(
-            `https://app.audiencemeter.pro/audience/${session.pin}`
+            `https://app.audiencemeter.pro/s/${session.pin}`
           ),
           'Join URL'
         );
