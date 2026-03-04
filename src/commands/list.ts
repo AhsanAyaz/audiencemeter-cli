@@ -124,6 +124,14 @@ export const listCommand = new Command('list')
         };
       });
 
+      // TTY mode: enter interactive full-screen list with keyboard navigation
+      if (process.stdout.isTTY && !options.json) {
+        const { startInteractiveList } = await import('../lib/app.js');
+        await startInteractiveList(rows, sessions, total);
+        return;
+      }
+
+      // Non-TTY / static output: render table and print
       const tableHeight = rows.length + 4; // header + border + rows
       const output = renderJsxToString(
         getTermWidth(),
