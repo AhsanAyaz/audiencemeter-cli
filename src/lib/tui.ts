@@ -1,7 +1,7 @@
 import {
   createTestBackendState,
   createTestBackend,
-  testBackendToString,
+  testBackendCellAt,
   createTerminal,
   terminalDraw,
   createGauge,
@@ -29,6 +29,50 @@ import {
   type Constraint,
 } from 'terminui';
 
+// ─── ANSI Color Conversion ─────────────────────────────────────────
+
+type CellColor = { type: string; r?: number; g?: number; b?: number; index?: number };
+
+const NAMED_FG: Record<string, string> = {
+  black: '30', red: '31', green: '32', yellow: '33', blue: '34',
+  magenta: '35', cyan: '36', gray: '37', white: '97',
+  'dark-gray': '90', 'light-red': '91', 'light-green': '92',
+  'light-yellow': '93', 'light-blue': '94', 'light-magenta': '95', 'light-cyan': '96',
+};
+const NAMED_BG: Record<string, string> = {
+  black: '40', red: '41', green: '42', yellow: '43', blue: '44',
+  magenta: '45', cyan: '46', gray: '47', white: '107',
+  'dark-gray': '100', 'light-red': '101', 'light-green': '102',
+  'light-yellow': '103', 'light-blue': '104', 'light-magenta': '105', 'light-cyan': '106',
+};
+
+function fgAnsi(c: CellColor | undefined): string {
+  if (!c || c.type === 'reset') return '';
+  if (c.type === 'rgb') return `\x1b[38;2;${c.r};${c.g};${c.b}m`;
+  if (c.type === 'indexed') return `\x1b[38;5;${c.index}m`;
+  return NAMED_FG[c.type] ? `\x1b[${NAMED_FG[c.type]}m` : '';
+}
+
+function bgAnsi(c: CellColor | undefined): string {
+  if (!c || c.type === 'reset') return '';
+  if (c.type === 'rgb') return `\x1b[48;2;${c.r};${c.g};${c.b}m`;
+  if (c.type === 'indexed') return `\x1b[48;5;${c.index}m`;
+  return NAMED_BG[c.type] ? `\x1b[${NAMED_BG[c.type]}m` : '';
+}
+
+function modAnsi(mod: number | undefined): string {
+  if (!mod) return '';
+  let s = '';
+  if (mod & 1) s += '\x1b[1m';   // Bold
+  if (mod & 2) s += '\x1b[2m';   // Dim
+  if (mod & 4) s += '\x1b[3m';   // Italic
+  if (mod & 8) s += '\x1b[4m';   // Underline
+  if (mod & 64) s += '\x1b[7m';  // Reversed
+  return s;
+}
+
+const RESET = '\x1b[0m';
+
 // ─── Render Pipeline ────────────────────────────────────────────────
 
 function renderToString(
@@ -40,7 +84,38 @@ function renderToString(
   const backend = createTestBackend(state);
   const terminal = createTerminal(backend);
   terminalDraw(terminal, drawFn);
-  return testBackendToString(state);
+
+  const lines: string[] = [];
+  for (let y = 0; y < height; y++) {
+    let line = '';
+    let hasStyle = false;
+    for (let x = 0; x < width; x++) {
+      const cell = testBackendCellAt(state, x, y) as {
+        symbol: string; fg?: CellColor; bg?: CellColor; modifier?: number;
+      } | undefined;
+      if (!cell) {
+        if (hasStyle) { line += RESET; hasStyle = false; }
+        line += ' ';
+        continue;
+      }
+      const style = fgAnsi(cell.fg) + bgAnsi(cell.bg) + modAnsi(cell.modifier);
+      if (style) {
+        if (hasStyle) line += RESET;
+        line += style + cell.symbol;
+        hasStyle = true;
+      } else {
+        if (hasStyle) { line += RESET; hasStyle = false; }
+        line += cell.symbol;
+      }
+    }
+    if (hasStyle) line += RESET;
+    lines.push(line.trimEnd());
+  }
+  // Trim trailing empty lines
+  while (lines.length > 0 && stripAnsi(lines[lines.length - 1]!).trim() === '') {
+    lines.pop();
+  }
+  return lines.join('\n');
 }
 
 function getTermWidth(): number {
@@ -87,6 +162,7 @@ export function tuiTable(
 
   const table = createTable(dataRows, widths, {
     header: headerRow,
+    columnSpacing: 1,
     ...(title
       ? {
           block: blockBordered({
