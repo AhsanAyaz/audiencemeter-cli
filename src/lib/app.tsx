@@ -258,7 +258,7 @@ export async function startDashboard(): Promise<void> {
   try {
     userId = getUserIdFromToken();
   } catch {
-    console.error('Not authenticated. Run: audiencemeter auth login');
+    console.error('Not authenticated. Run: audiencemeter login');
     process.exit(1);
     return; // TypeScript needs this after process.exit
   }

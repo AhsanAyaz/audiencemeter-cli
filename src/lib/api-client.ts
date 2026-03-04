@@ -86,7 +86,7 @@ export class ApiClient {
       }
 
       if (response.status === 401) {
-        throw new Error('Not authenticated. Run: audiencemeter auth login');
+        throw new Error('Not authenticated. Run: audiencemeter login');
       }
 
       throw new Error(`API error (${response.status}): ${errorMessage}`);
@@ -121,7 +121,7 @@ export async function ensureValidToken(): Promise<string> {
   const newToken = await refreshAccessToken();
   if (newToken) return newToken;
 
-  throw new Error('Session expired. Run: audiencemeter auth login');
+  throw new Error('Session expired. Run: audiencemeter login');
 }
 
 export function createApiClient(): ApiClient {

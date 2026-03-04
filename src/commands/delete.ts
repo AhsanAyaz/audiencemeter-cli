@@ -51,7 +51,7 @@ export const deleteCommand = new Command('delete')
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        p.log.warn('Run: audiencemeter auth login');
+        p.log.warn('Run: audiencemeter login');
       }
       process.exit(1);
     }

@@ -13,10 +13,10 @@ export const authCommand = new Command('auth').description(
   'Manage authentication'
 );
 
-authCommand
-  .command('login')
-  .description('Log in via browser (Google OAuth)')
-  .action(async () => {
+export const loginCommand = new Command('login')
+  .description('Log in via browser (Google OAuth)');
+
+loginCommand.action(async () => {
     p.intro(`${BRAND.name} -- Login`);
 
     const s = p.spinner();
@@ -124,8 +124,7 @@ else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authent
     }
   });
 
-authCommand
-  .command('logout')
+export const logoutCommand = new Command('logout')
   .description('Log out and clear stored credentials')
   .action(async () => {
     clearAuthToken();
@@ -162,7 +161,7 @@ authCommand
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        p.log.warn('Not logged in. Run: audiencemeter auth login');
+        p.log.warn('Not logged in. Run: audiencemeter login');
       } else {
         p.log.error(
           error instanceof Error ? error.message : 'Unknown error'
@@ -184,7 +183,7 @@ authCommand
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        p.log.warn('Not logged in. Run: audiencemeter auth login');
+        p.log.warn('Not logged in. Run: audiencemeter login');
       } else {
         p.log.error(
           error instanceof Error ? error.message : 'Unknown error'
@@ -192,3 +191,7 @@ authCommand
       }
     }
   });
+
+// Register login/logout as subcommands of auth so `auth login` / `auth logout` still works
+authCommand.addCommand(loginCommand);
+authCommand.addCommand(logoutCommand);

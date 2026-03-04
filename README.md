@@ -4,7 +4,7 @@
 
 A full-featured terminal UI for [AudienceMeter](https://audiencemeter.pro) that lets you create, manage, and analyze speaker feedback sessions without leaving the command line.
 
-<!-- ![AudienceMeter Dashboard](screenshots/dashboard.png) -->
+![AudienceMeter Dashboard](images/dashboard_with_tabs.png)
 
 ## Install
 
@@ -24,7 +24,7 @@ Requires Node.js 20+.
 
 ```bash
 # Log in with your AudienceMeter account
-audiencemeter auth login
+audiencemeter login
 
 # Create a feedback session
 audiencemeter create
@@ -40,11 +40,11 @@ audiencemeter show <pin>
 
 Run `audiencemeter` with no arguments to launch a full-screen TUI dashboard:
 
-<!-- ![Dashboard TUI](screenshots/tui.png) -->
-
 ```
 $ audiencemeter
 ```
+
+![Interactive Dashboard](images/dashboard_with_tabs.png)
 
 Navigate with **Tab** or number keys **1-4** between views:
 
@@ -59,20 +59,20 @@ Press **q** or **Ctrl+C** to exit.
 
 ## Commands
 
-### `auth login`
+### `login`
 
 Opens your browser for Google OAuth login. Stores the token locally.
 
 ```bash
-audiencemeter auth login
+audiencemeter login
 ```
 
-### `auth logout`
+### `logout`
 
 Clears stored credentials.
 
 ```bash
-audiencemeter auth logout
+audiencemeter logout
 ```
 
 ### `auth whoami`
@@ -83,9 +83,11 @@ Shows your email, user ID, and API endpoint.
 audiencemeter auth whoami
 ```
 
+![Auth Tab](images/authentication_whoami_tab.png)
+
 ### `create`
 
-Create a new feedback session. Interactive by default -- walks you through template selection, project name, session name, and duration.
+Create a new feedback session. Interactive by default -- walks you through template selection, session name, date, and duration.
 
 ```bash
 # Interactive
@@ -94,6 +96,12 @@ audiencemeter create
 # Non-interactive
 audiencemeter create --template talk --project "DevFest 2026" --name "My Talk" --duration 45
 ```
+
+![Create Session - Interactive Prompts](images/create_session_2.png)
+
+Once created, you get a PIN, join URL, and QR code to share with your audience:
+
+![Session Created with QR Code](images/create_session_3_with_qr.png)
 
 **Templates:** `talk` (45 min), `workshop` (120 min), `lightning` (10 min), `panel` (60 min)
 
@@ -111,7 +119,7 @@ audiencemeter create --template talk --project "DevFest 2026" --name "My Talk" -
 
 List your feedback sessions. In a TTY, launches an interactive full-screen list with keyboard navigation.
 
-<!-- ![Session List](screenshots/list.png) -->
+![Session List](images/session_list.png)
 
 ```bash
 # Interactive list (TTY)
@@ -137,17 +145,17 @@ In the interactive list, use **arrow keys** or **j/k** to navigate and **Enter**
 
 View detailed session info with metrics, reaction timeline, and AI analysis.
 
-<!-- ![Session Detail](screenshots/show.png) -->
+![Session Detail](images/audiencemeter_show_command.png)
 
 ```bash
 # By PIN
-audiencemeter show F-PFU
+audiencemeter show <pin>
 
 # By UUID
-audiencemeter show 550e8400-e29b-41d4-a716-446655440000
+audiencemeter show <session-id>
 
 # JSON output
-audiencemeter show F-PFU --json
+audiencemeter show <pin> --json
 ```
 
 **Options:**
@@ -170,7 +178,7 @@ Every command that produces output supports `--json` for scripting and piping:
 
 ```bash
 # Get session data as JSON
-audiencemeter show F-PFU --json | jq '.metrics'
+audiencemeter show <pin> --json | jq '.metrics'
 
 # List sessions as JSON array
 audiencemeter list --json | jq '.[].pin'

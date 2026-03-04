@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { authCommand } from './commands/auth.js';
+import { authCommand, loginCommand, logoutCommand } from './commands/auth.js';
 import { createCommand } from './commands/create.js';
 import { listCommand } from './commands/list.js';
 import { showCommand } from './commands/show.js';
@@ -16,6 +16,8 @@ program
   .version(BRAND.version, '-v, --version');
 
 // Register commands
+program.addCommand(loginCommand);
+program.addCommand(logoutCommand);
 program.addCommand(authCommand);
 program.addCommand(createCommand);
 program.addCommand(listCommand);

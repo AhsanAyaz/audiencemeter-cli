@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
-import { createApiClient } from '../lib/api-client.js';
+import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
 import { icon } from '../lib/theme.js';
 import { renderJsxToString, getTermWidth } from '../lib/render.js';
 import {
@@ -12,6 +12,7 @@ import {
 
 interface Session {
   id?: string;
+  userId?: string;
   name: string;
   pin: string;
   date?: string;
@@ -66,12 +67,19 @@ export const showCommand = new Command('show')
 
       const session = await client.get<Session>(path);
 
-      // Fetch metrics, timeline, and AI analysis in parallel
+      // Fetch metrics, timeline, and AI analysis in parallel (owner only)
       let metrics: Metrics | null = null;
       let timeline: TimelineBucket[] = [];
       let analysis: Record<string, unknown> | null = null;
 
-      if (session.id) {
+      let isOwner = false;
+      try {
+        isOwner = !!session.userId && session.userId === getUserIdFromToken();
+      } catch {
+        // Not authenticated — skip owner-only data
+      }
+
+      if (session.id && isOwner) {
         s.message('Fetching metrics...');
 
         const results = await Promise.allSettled([
@@ -207,7 +215,7 @@ export const showCommand = new Command('show')
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        p.log.warn('Run: audiencemeter auth login');
+        p.log.warn('Run: audiencemeter login');
       }
       process.exit(1);
     }

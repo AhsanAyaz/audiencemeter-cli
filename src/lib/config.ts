@@ -25,7 +25,7 @@ export function getConfig(): typeof config {
 export function getAuthToken(): string {
   const token = config.get('authToken') as string;
   if (!token) {
-    throw new Error('Not authenticated. Run: audiencemeter auth login');
+    throw new Error('Not authenticated. Run: audiencemeter login');
   }
   return token;
 }

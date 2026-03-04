@@ -26,8 +26,8 @@ function getSessionStatus(session: SessionSummary): string {
   const sessionDate = session.date
     ? new Date(session.date)
     : session.createdAt
-      ? new Date(session.createdAt)
-      : null;
+    ? new Date(session.createdAt)
+    : null;
 
   if (!sessionDate) return 'unknown';
 
@@ -88,10 +88,14 @@ export const listCommand = new Command('list')
       // Build rich table
       const statusDisplay = (status: string) => {
         switch (status) {
-          case 'live': return `${icon.live} live`;
-          case 'ended': return `${icon.ended} ended`;
-          case 'upcoming': return `${icon.upcoming} soon`;
-          default: return status;
+          case 'live':
+            return `${icon.live} live`;
+          case 'ended':
+            return `${icon.ended} ended`;
+          case 'upcoming':
+            return `${icon.upcoming} soon`;
+          default:
+            return status;
         }
       };
 
@@ -99,8 +103,8 @@ export const listCommand = new Command('list')
         const date = session.date
           ? new Date(session.date).toLocaleDateString()
           : session.createdAt
-            ? new Date(session.createdAt).toLocaleDateString()
-            : '--';
+          ? new Date(session.createdAt).toLocaleDateString()
+          : '--';
 
         const duration = session.durationMinutes
           ? `${session.durationMinutes}min`
@@ -109,9 +113,10 @@ export const listCommand = new Command('list')
         const status = getSessionStatus(session);
 
         const raw = session as Record<string, unknown>;
-        const count = (raw._count as Record<string, unknown> | undefined)?.attendees
-          ?? raw.participantCount
-          ?? '--';
+        const count =
+          (raw._count as Record<string, unknown> | undefined)?.attendees ??
+          raw.participantCount ??
+          '--';
         const participants = String(count);
 
         return {
@@ -141,13 +146,15 @@ export const listCommand = new Command('list')
       console.log(output);
     } catch (error) {
       s.stop(
-        `${icon.cross} Failed to list sessions: ${error instanceof Error ? error.message : 'Unknown error'}`
+        `${icon.cross} Failed to list sessions: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`
       );
       if (
         error instanceof Error &&
         error.message.includes('Not authenticated')
       ) {
-        p.log.warn('Run: audiencemeter auth login');
+        p.log.warn('Run: audiencemeter login');
       }
       process.exit(1);
     }
