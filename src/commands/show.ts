@@ -58,9 +58,9 @@ export const showCommand = new Command('show')
     try {
       const client = createApiClient();
 
-      // Determine if input looks like a PIN (5 chars) or UUID
-      const isPin = sessionId.length <= 6 && !sessionId.includes('-');
-      const path = isPin
+      // Determine if input looks like a UUID or a PIN
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId);
+      const path = !isUuid
         ? `/sessions/by-pin/${sessionId}`
         : `/sessions/${sessionId}`;
 
