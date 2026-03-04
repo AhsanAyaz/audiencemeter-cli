@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
+import qrcode from 'qrcode-terminal';
 import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
 import {
   TEMPLATES,
@@ -16,12 +17,25 @@ interface Project {
   [key: string]: unknown;
 }
 
+function padDate(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function formatLocalDate(d: Date): string {
+  return `${d.getFullYear()}-${padDate(d.getMonth() + 1)}-${padDate(d.getDate())}`;
+}
+
+function formatLocalTime(d: Date): string {
+  return `${padDate(d.getHours())}:${padDate(d.getMinutes())}`;
+}
+
 export const createCommand = new Command('create')
   .description('Create a new feedback session')
   .option('--template <type>', 'Session template')
   .option('--project <name>', 'Project name (optional)')
   .option('--name <name>', 'Session name')
-  .option('--date <date>', 'Session date (ISO format)')
+  .option('--date <date>', 'Session date (YYYY-MM-DD)')
+  .option('--time <time>', 'Session time (HH:MM, 24h format)')
   .option(
     '--duration <minutes>',
     'Duration in minutes',
@@ -96,6 +110,52 @@ export const createCommand = new Command('create')
         process.exit(1);
       }
 
+      // -- Date & Time ------------------------------------------------
+      const now = new Date();
+      let sessionDate: string;
+
+      if (options.date) {
+        // Non-interactive: combine --date and optional --time
+        const time = options.time || '00:00';
+        sessionDate = new Date(`${options.date}T${time}`).toISOString();
+      } else if (isInteractive) {
+        const dateInput = await p.text({
+          message: 'Session date? (YYYY-MM-DD)',
+          placeholder: formatLocalDate(now),
+          defaultValue: formatLocalDate(now),
+          validate: (v) => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(v || ''))
+              return 'Use YYYY-MM-DD format';
+            if (isNaN(new Date(v!).getTime()))
+              return 'Invalid date';
+          },
+        });
+
+        if (p.isCancel(dateInput)) {
+          p.cancel('Cancelled.');
+          process.exit(0);
+        }
+
+        const timeInput = await p.text({
+          message: 'Start time? (24h format)',
+          placeholder: formatLocalTime(now),
+          defaultValue: formatLocalTime(now),
+          validate: (v) => {
+            if (!/^\d{1,2}:\d{2}$/.test(v || ''))
+              return 'Use HH:MM format (e.g. 14:30)';
+          },
+        });
+
+        if (p.isCancel(timeInput)) {
+          p.cancel('Cancelled.');
+          process.exit(0);
+        }
+
+        sessionDate = new Date(`${dateInput}T${timeInput}`).toISOString();
+      } else {
+        sessionDate = now.toISOString();
+      }
+
       // -- Duration -----------------------------------------------
       let duration: number = options.duration || template.durationMinutes;
 
@@ -116,11 +176,6 @@ export const createCommand = new Command('create')
         }
         duration = parseInt(input, 10);
       }
-
-      // -- Date -----------------------------------------------
-      const sessionDate = options.date
-        ? new Date(options.date).toISOString()
-        : new Date().toISOString();
 
       // -- Create session -----------------------------------------
       const s = p.spinner();
@@ -203,14 +258,21 @@ export const createCommand = new Command('create')
         console.log(output);
 
         if (session.pin) {
+          const joinUrl = `https://app.audiencemeter.pro/s/${session.pin}`;
           console.log();
-          p.note(
-            `https://app.audiencemeter.pro/s/${session.pin}`,
-            'Join URL'
-          );
+          p.note(joinUrl, 'Join URL');
+
+          // Print QR code in terminal
+          console.log();
+          await new Promise<void>((resolve) => {
+            qrcode.generate(joinUrl, { small: true }, (code: string) => {
+              console.log(code);
+              resolve();
+            });
+          });
         }
 
-        p.outro('Share the PIN or URL with your audience!');
+        p.outro('Share the PIN, URL, or QR code with your audience!');
       }
     } catch (error) {
       p.log.error(
