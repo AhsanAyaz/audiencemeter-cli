@@ -1,0 +1,151 @@
+import { VStack, HStack, Box, Text, List, Gauge } from 'terminui/jsx';
+import { fillConstraint, lengthConstraint, createListState, createStyle, Modifier } from 'terminui';
+import type { ListState } from 'terminui';
+import { BRAND_COLORS, icon } from '../lib/theme.js';
+import { Header } from './Header.js';
+import { TabBar } from './TabBar.js';
+import { ShortcutBar } from './ShortcutBar.js';
+import { SessionTable, type SessionRow } from './SessionTable.js';
+
+export interface DashboardProps {
+  readonly selectedTab: number;
+  readonly sessions: readonly SessionRow[];
+  readonly stats: {
+    readonly totalSessions: number;
+    readonly totalParticipants: number;
+    readonly avgEngagement: number;
+  };
+  readonly selectedIndex: number;
+  readonly authEmail: string | null;
+}
+
+const TAB_TITLES = ['Dashboard', 'Sessions', 'Create', 'Auth'] as const;
+
+const SHORTCUTS = [
+  { key: 'Tab/1-4', label: 'switch' },
+  { key: 'j/k', label: 'navigate' },
+  { key: 'Enter', label: 'select' },
+  { key: 'q', label: 'quit' },
+];
+
+function DashboardTab({ sessions, stats, selectedIndex }: {
+  sessions: readonly SessionRow[];
+  stats: DashboardProps['stats'];
+  selectedIndex: number;
+}) {
+  const recent = sessions.slice(0, 5);
+  const listItems = recent.length > 0
+    ? recent.map((s) => `${icon.session} ${s.name}  ${s.pin}  ${s.status}`)
+    : ['No sessions yet. Press Tab to go to Create.'];
+
+  const listState: ListState = createListState();
+  listState.selected = recent.length > 0 ? selectedIndex : undefined;
+
+  return (
+    <HStack constraints={[fillConstraint(2), fillConstraint(1)]}>
+      <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Recent Sessions ">
+        <List
+          items={listItems}
+          state={listState}
+          fg={BRAND_COLORS.cyan}
+          highlightStyle={createStyle({ fg: BRAND_COLORS.purple, addModifier: Modifier.BOLD })}
+        />
+      </Box>
+      <VStack constraints={[lengthConstraint(3), lengthConstraint(3), fillConstraint(1)]}>
+        <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Sessions ">
+          <Text bold fg={BRAND_COLORS.white} align="center">{String(stats.totalSessions)}</Text>
+        </Box>
+        <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Participants ">
+          <Text bold fg={BRAND_COLORS.white} align="center">{String(stats.totalParticipants)}</Text>
+        </Box>
+        <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Engagement ">
+          <Gauge
+            percent={stats.avgEngagement}
+            fg={BRAND_COLORS.green}
+          />
+        </Box>
+      </VStack>
+    </HStack>
+  );
+}
+
+function SessionsTab({ sessions, selectedIndex }: {
+  sessions: readonly SessionRow[];
+  selectedIndex: number;
+}) {
+  if (sessions.length === 0) {
+    return (
+      <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan}>
+        <Text fg={BRAND_COLORS.dim}>No sessions found. Create one with the Create tab.</Text>
+      </Box>
+    );
+  }
+
+  const listItems = sessions.map((s) =>
+    `${icon.session} ${s.name.padEnd(30).slice(0, 30)}  ${s.pin}  ${s.status.padEnd(10).slice(0, 10)}  ${s.date}`
+  );
+
+  const listState: ListState = createListState();
+  listState.selected = selectedIndex;
+
+  return (
+    <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title={` Sessions (${sessions.length}) `}>
+      <List
+        items={listItems}
+        state={listState}
+        fg={BRAND_COLORS.cyan}
+        highlightStyle={createStyle({ fg: BRAND_COLORS.purple, addModifier: Modifier.BOLD })}
+      />
+    </Box>
+  );
+}
+
+function CreateTab() {
+  return (
+    <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Create Session ">
+      <Text fg={BRAND_COLORS.white}>{`  Press Enter to create a new session`}</Text>
+    </Box>
+  );
+}
+
+function AuthTab({ authEmail }: { authEmail: string | null }) {
+  const message = authEmail
+    ? `  ${icon.check} Logged in as ${authEmail}`
+    : `  ${icon.cross} Not logged in. Press Enter to login.`;
+  const color = authEmail ? BRAND_COLORS.green : BRAND_COLORS.yellow;
+
+  return (
+    <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Authentication ">
+      <Text fg={color}>{message}</Text>
+    </Box>
+  );
+}
+
+export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail }: DashboardProps) {
+  let content;
+  switch (selectedTab) {
+    case 0:
+      content = <DashboardTab sessions={sessions} stats={stats} selectedIndex={selectedIndex} />;
+      break;
+    case 1:
+      content = <SessionsTab sessions={sessions} selectedIndex={selectedIndex} />;
+      break;
+    case 2:
+      content = <CreateTab />;
+      break;
+    case 3:
+      content = <AuthTab authEmail={authEmail} />;
+      break;
+    default:
+      content = <DashboardTab sessions={sessions} stats={stats} selectedIndex={selectedIndex} />;
+  }
+
+  return (
+    <VStack constraints={[lengthConstraint(1), lengthConstraint(3), fillConstraint(1), lengthConstraint(1)]}>
+      <Header />
+      <TabBar titles={[...TAB_TITLES]} selected={selectedTab} />
+      {content}
+      <ShortcutBar shortcuts={SHORTCUTS} />
+    </VStack>
+  );
+}
