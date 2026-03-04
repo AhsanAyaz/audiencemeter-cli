@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import * as p from '@clack/prompts';
 import { createApiClient } from '../lib/api-client.js';
 import { color, icon, statusStyle } from '../lib/theme.js';
-import { tuiKeyValue, tuiGauge, tuiSparkline } from '../lib/tui.js';
+import { tuiKeyValue, tuiGauge, tuiLineGauge, tuiSparkline, tuiBarChart } from '../lib/tui.js';
 
 interface Session {
   id?: string;
@@ -166,9 +166,9 @@ export const showCommand = new Command('show')
           metrics.feedbackCompletionRate > 0
         ) {
           console.log(
-            tuiGauge(
+            tuiLineGauge(
               metrics.feedbackCompletionRate / 100,
-              `Feedback Completion ${metrics.feedbackCompletionRate}%`
+              `Feedback ${metrics.feedbackCompletionRate}%`
             )
           );
         }
@@ -180,6 +180,21 @@ export const showCommand = new Command('show')
         if (positiveData.some((v) => v > 0)) {
           console.log();
           console.log(tuiSparkline(positiveData, 'Reactions Over Time'));
+        }
+
+        // Reaction summary bar chart
+        const totalPositive = timeline.reduce((sum, b) => sum + (b.positive || 0), 0);
+        const totalNegative = timeline.reduce((sum, b) => sum + (b.negative || 0), 0);
+        if (totalPositive > 0 || totalNegative > 0) {
+          console.log(
+            tuiBarChart(
+              [
+                { label: 'Positive', value: totalPositive },
+                { label: 'Negative', value: totalNegative },
+              ],
+              'Reaction Summary'
+            )
+          );
         }
       }
 

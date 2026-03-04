@@ -87,6 +87,15 @@ export const listCommand = new Command('list')
       }
 
       // Build rich table
+      const statusDisplay = (status: string) => {
+        switch (status) {
+          case 'live': return '\u25cf live';      // ● live
+          case 'ended': return '\u25cb ended';    // ○ ended
+          case 'upcoming': return '\u25d4 soon';  // ◔ soon (shortened to fit 10-width)
+          default: return status;
+        }
+      };
+
       const rows = sessions.map((session) => {
         const date = session.date
           ? new Date(session.date).toLocaleDateString()
@@ -103,7 +112,7 @@ export const listCommand = new Command('list')
         return [
           session.name || '--',
           session.pin || '--',
-          status,
+          statusDisplay(status),
           date,
           duration,
         ];
@@ -111,11 +120,11 @@ export const listCommand = new Command('list')
 
       const tableOutput = tuiTable(
         [
-          { header: 'Name', width: 24 },
-          { header: 'PIN', width: 8 },
-          { header: 'Status', width: 12 },
-          { header: 'Date', width: 14 },
-          { header: 'Duration', fill: true },
+          { header: 'Name', fill: true },        // Gets all remaining space
+          { header: 'PIN', width: 7 },            // 5-char PIN + padding
+          { header: 'Status', width: 10 },        // "○ ended" = 7 chars
+          { header: 'Date', width: 12 },           // "12/31/2026" = 10 chars
+          { header: 'Duration', width: 10 },       // "120min" = 6 chars
         ],
         rows,
         `Sessions (${sessions.length} of ${total})`
