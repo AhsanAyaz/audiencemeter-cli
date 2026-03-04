@@ -19,7 +19,7 @@ interface Project {
 export const createCommand = new Command('create')
   .description('Create a new feedback session')
   .option('--template <type>', 'Session template')
-  .option('--project <name>', 'Project name')
+  .option('--project <name>', 'Project name (optional)')
   .option('--name <name>', 'Session name')
   .option('--date <date>', 'Session date (ISO format)')
   .option(
@@ -72,94 +72,16 @@ export const createCommand = new Command('create')
         process.exit(1);
       }
 
-      // -- Project selection -------------------------------------------
-      const client = createApiClient();
-      const userId = getUserIdFromToken();
-
-      let projectId: string | undefined;
-      let projectName: string = options.project || '';
-
-      if (!projectName && isInteractive) {
-        // Fetch existing projects for selection
-        const ps = p.spinner();
-        ps.start('Loading projects...');
-        let projects: Project[] = [];
-        try {
-          const projectsResp = await client.get<Project[] | { data: Project[] }>(
-            `/users/${userId}/projects`
-          );
-          projects = Array.isArray(projectsResp)
-            ? projectsResp
-            : projectsResp?.data || [];
-        } catch {
-          // Continue with empty list
-        }
-        ps.stop();
-
-        if (projects.length > 0) {
-          const CREATE_NEW = '__new__';
-          const selected = await p.select({
-            message: 'Which project?',
-            options: [
-              ...projects.map((proj) => ({
-                value: proj.id,
-                label: proj.name,
-              })),
-              { value: CREATE_NEW, label: 'Create new project' },
-            ],
-          });
-
-          if (p.isCancel(selected)) {
-            p.cancel('Cancelled.');
-            process.exit(0);
-          }
-
-          if (selected === CREATE_NEW) {
-            const input = await p.text({
-              message: 'New project name?',
-              placeholder: 'DevFest 2026',
-              validate: (v) => {
-                if (!v?.trim()) return 'Project name is required';
-              },
-            });
-            if (p.isCancel(input)) {
-              p.cancel('Cancelled.');
-              process.exit(0);
-            }
-            projectName = input;
-          } else {
-            projectId = selected as string;
-            projectName = projects.find((proj) => proj.id === projectId)?.name || '';
-          }
-        } else {
-          const input = await p.text({
-            message: 'Project name?',
-            placeholder: 'DevFest 2026',
-            validate: (v) => {
-              if (!v?.trim()) return 'Project name is required';
-            },
-          });
-          if (p.isCancel(input)) {
-            p.cancel('Cancelled.');
-            process.exit(0);
-          }
-          projectName = input;
-        }
-      }
-
-      if (!projectName && !projectId) {
-        p.log.error('Missing --project flag.');
-        process.exit(1);
-      }
-
       // -- Session name ------------------------------------------------
       let sessionName: string = options.name;
 
       if (!sessionName && isInteractive) {
         const input = await p.text({
           message: 'Session name?',
-          placeholder: projectName,
-          defaultValue: projectName,
+          placeholder: 'My Talk at DevFest 2026',
+          validate: (v) => {
+            if (!v?.trim()) return 'Session name is required';
+          },
         });
 
         if (p.isCancel(input)) {
@@ -169,7 +91,10 @@ export const createCommand = new Command('create')
         sessionName = input;
       }
 
-      sessionName = sessionName || projectName;
+      if (!sessionName) {
+        p.log.error('Missing --name flag.');
+        process.exit(1);
+      }
 
       // -- Duration -----------------------------------------------
       let duration: number = options.duration || template.durationMinutes;
@@ -201,8 +126,13 @@ export const createCommand = new Command('create')
       const s = p.spinner();
       s.start('Creating session...');
 
-      // Resolve or create project if we don't have an ID yet
-      if (!projectId && projectName) {
+      const client = createApiClient();
+      const userId = getUserIdFromToken();
+
+      // Resolve project only if --project flag was passed
+      let projectId: string | undefined;
+      const projectName: string = options.project || '';
+      if (projectName) {
         try {
           s.message('Resolving project...');
           const projectsResp = await client.get<Project[] | { data: Project[] }>(
