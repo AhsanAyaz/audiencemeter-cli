@@ -72,26 +72,82 @@ export const createCommand = new Command('create')
         process.exit(1);
       }
 
-      // -- Project name ------------------------------------------------
-      let projectName: string = options.project;
+      // -- Project selection -------------------------------------------
+      const client = createApiClient();
+      const userId = getUserIdFromToken();
+
+      let projectId: string | undefined;
+      let projectName: string = options.project || '';
 
       if (!projectName && isInteractive) {
-        const input = await p.text({
-          message: 'Project name?',
-          placeholder: 'DevFest 2026',
-          validate: (v) => {
-            if (!v?.trim()) return 'Project name is required';
-          },
-        });
-
-        if (p.isCancel(input)) {
-          p.cancel('Cancelled.');
-          process.exit(0);
+        // Fetch existing projects for selection
+        const ps = p.spinner();
+        ps.start('Loading projects...');
+        let projects: Project[] = [];
+        try {
+          const projectsResp = await client.get<Project[] | { data: Project[] }>(
+            `/users/${userId}/projects`
+          );
+          projects = Array.isArray(projectsResp)
+            ? projectsResp
+            : projectsResp?.data || [];
+        } catch {
+          // Continue with empty list
         }
-        projectName = input;
+        ps.stop();
+
+        if (projects.length > 0) {
+          const CREATE_NEW = '__new__';
+          const selected = await p.select({
+            message: 'Which project?',
+            options: [
+              ...projects.map((proj) => ({
+                value: proj.id,
+                label: proj.name,
+              })),
+              { value: CREATE_NEW, label: 'Create new project' },
+            ],
+          });
+
+          if (p.isCancel(selected)) {
+            p.cancel('Cancelled.');
+            process.exit(0);
+          }
+
+          if (selected === CREATE_NEW) {
+            const input = await p.text({
+              message: 'New project name?',
+              placeholder: 'DevFest 2026',
+              validate: (v) => {
+                if (!v?.trim()) return 'Project name is required';
+              },
+            });
+            if (p.isCancel(input)) {
+              p.cancel('Cancelled.');
+              process.exit(0);
+            }
+            projectName = input;
+          } else {
+            projectId = selected as string;
+            projectName = projects.find((proj) => proj.id === projectId)?.name || '';
+          }
+        } else {
+          const input = await p.text({
+            message: 'Project name?',
+            placeholder: 'DevFest 2026',
+            validate: (v) => {
+              if (!v?.trim()) return 'Project name is required';
+            },
+          });
+          if (p.isCancel(input)) {
+            p.cancel('Cancelled.');
+            process.exit(0);
+          }
+          projectName = input;
+        }
       }
 
-      if (!projectName) {
+      if (!projectName && !projectId) {
         p.log.error('Missing --project flag.');
         process.exit(1);
       }
@@ -145,37 +201,35 @@ export const createCommand = new Command('create')
       const s = p.spinner();
       s.start('Creating session...');
 
-      const client = createApiClient();
-      const userId = getUserIdFromToken();
-
-      // Resolve or create project
-      let projectId: string | undefined;
-      try {
-        s.message('Resolving project...');
-        const projectsResp = await client.get<Project[] | { data: Project[] }>(
-          `/users/${userId}/projects`
-        );
-        const projects = Array.isArray(projectsResp)
-          ? projectsResp
-          : projectsResp?.data || [];
-
-        const existing = projects.find(
-          (proj: Project) =>
-            proj.name.toLowerCase() === projectName.toLowerCase()
-        );
-
-        if (existing) {
-          projectId = existing.id;
-        } else {
-          s.message('Creating project...');
-          const newProject = await client.post<Project>(
-            `/users/${userId}/projects`,
-            { name: projectName }
+      // Resolve or create project if we don't have an ID yet
+      if (!projectId && projectName) {
+        try {
+          s.message('Resolving project...');
+          const projectsResp = await client.get<Project[] | { data: Project[] }>(
+            `/users/${userId}/projects`
           );
-          projectId = newProject.id;
+          const projects = Array.isArray(projectsResp)
+            ? projectsResp
+            : projectsResp?.data || [];
+
+          const existing = projects.find(
+            (proj: Project) =>
+              proj.name.toLowerCase() === projectName.toLowerCase()
+          );
+
+          if (existing) {
+            projectId = existing.id;
+          } else {
+            s.message('Creating project...');
+            const newProject = await client.post<Project>(
+              `/users/${userId}/projects`,
+              { name: projectName }
+            );
+            projectId = newProject.id;
+          }
+        } catch {
+          // Continue without project ID
         }
-      } catch {
-        // Continue without project ID
       }
 
       // Build session payload
