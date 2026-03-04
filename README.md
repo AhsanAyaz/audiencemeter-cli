@@ -180,9 +180,9 @@ audiencemeter list --json | jq '.[].pin'
 
 Auth tokens are stored locally via [conf](https://github.com/sindresorhus/conf). Config location follows OS conventions:
 
-- **Linux:** `~/.config/audiencemeter-cli-nodejs/config.json`
-- **macOS:** `~/Library/Preferences/audiencemeter-cli-nodejs/config.json`
-- **Windows:** `%APPDATA%/audiencemeter-cli-nodejs/config.json`
+- **Linux:** `~/.config/audiencemeter/config.json`
+- **macOS:** `~/Library/Preferences/audiencemeter/config.json`
+- **Windows:** `%APPDATA%/audiencemeter/config.json`
 
 ## Links
 
