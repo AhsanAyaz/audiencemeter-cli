@@ -34,9 +34,9 @@ authCommand
           const url = new URL(req.url, 'http://localhost');
 
           if (url.pathname === '/callback') {
-            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(`<!DOCTYPE html>
-<html><head><title>${BRAND.name} — Login</title>
+<html><head><meta charset="utf-8"><title>${BRAND.name} — Login</title>
 <style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;background:#0a0a0a;color:#e5e5e5}
 .card{text-align:center;padding:2rem;border-radius:12px;background:#171717;border:1px solid #333}</style></head>
 <body><div class="card"><p>Processing authentication...</p></div>
@@ -55,13 +55,13 @@ else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authent
               if (refreshTokenParam) {
                 setRefreshToken(refreshTokenParam);
               }
-              res.writeHead(200, { 'Content-Type': 'text/html' });
+              res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
               res.end(`<!DOCTYPE html>
-<html><head><title>${BRAND.name} — Logged In</title>
+<html><head><meta charset="utf-8"><title>${BRAND.name} — Logged In</title>
 <style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;background:#0a0a0a;color:#e5e5e5}
 .card{text-align:center;padding:2rem;border-radius:12px;background:#171717;border:1px solid #333}
 .check{font-size:3rem;margin-bottom:1rem}</style></head>
-<body><div class="card"><div class="check">${icon.check}</div><h2>Logged in!</h2><p>Return to your terminal.</p></div></body></html>`);
+<body><div class="card"><div class="check">&#x2714;</div><h2>Logged in!</h2><p>Return to your terminal.</p></div></body></html>`);
               resolve(accessToken);
               server.close();
             } else {

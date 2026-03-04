@@ -421,7 +421,7 @@ export async function startDashboard(): Promise<void> {
 
         try {
           const { createCommand } = await import('../commands/create.js');
-          await createCommand.parseAsync(['node', 'audiencemeter', 'create'], { from: 'node' });
+          await createCommand.parseAsync(['node', 'audiencemeter'], { from: 'node' });
         } catch {
           // Command may throw on cancel
         }
@@ -437,7 +437,7 @@ export async function startDashboard(): Promise<void> {
         try {
           const { authCommand } = await import('../commands/auth.js');
           const action = (state.authEmail && !state.authExpired) ? 'whoami' : 'login';
-          await authCommand.parseAsync(['node', 'audiencemeter', 'auth', action], { from: 'node' });
+          await authCommand.parseAsync(['node', 'audiencemeter', action], { from: 'node' });
         } catch {
           // Command may throw on cancel
         }
