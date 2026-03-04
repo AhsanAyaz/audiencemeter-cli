@@ -17,6 +17,7 @@ export interface DashboardProps {
   };
   readonly selectedIndex: number;
   readonly authEmail: string | null;
+  readonly loading?: boolean;
 }
 
 const TAB_TITLES = ['Dashboard', 'Sessions', 'Create', 'Auth'] as const;
@@ -28,15 +29,16 @@ const SHORTCUTS = [
   { key: 'q', label: 'quit' },
 ];
 
-function DashboardTab({ sessions, stats, selectedIndex }: {
+function DashboardTab({ sessions, stats, selectedIndex, loading }: {
   sessions: readonly SessionRow[];
   stats: DashboardProps['stats'];
   selectedIndex: number;
+  loading?: boolean;
 }) {
   const recent = sessions.slice(0, 5);
   const listItems = recent.length > 0
     ? recent.map((s) => `${icon.session} ${s.name}  ${s.pin}  ${s.status}`)
-    : ['No sessions yet. Press Tab to go to Create.'];
+    : [loading ? 'Loading sessions...' : 'No sessions yet. Press Tab to go to Create.'];
 
   const listState: ListState = createListState();
   listState.selected = recent.length > 0 ? selectedIndex : undefined;
@@ -69,14 +71,15 @@ function DashboardTab({ sessions, stats, selectedIndex }: {
   );
 }
 
-function SessionsTab({ sessions, selectedIndex }: {
+function SessionsTab({ sessions, selectedIndex, loading }: {
   sessions: readonly SessionRow[];
   selectedIndex: number;
+  loading?: boolean;
 }) {
   if (sessions.length === 0) {
     return (
       <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan}>
-        <Text fg={BRAND_COLORS.dim}>No sessions found. Create one with the Create tab.</Text>
+        <Text fg={BRAND_COLORS.dim}>{loading ? 'Loading sessions...' : 'No sessions found. Create one with the Create tab.'}</Text>
       </Box>
     );
   }
@@ -121,14 +124,14 @@ function AuthTab({ authEmail }: { authEmail: string | null }) {
   );
 }
 
-export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail }: DashboardProps) {
+export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail, loading }: DashboardProps) {
   let content;
   switch (selectedTab) {
     case 0:
-      content = <DashboardTab sessions={sessions} stats={stats} selectedIndex={selectedIndex} />;
+      content = <DashboardTab sessions={sessions} stats={stats} selectedIndex={selectedIndex} loading={loading} />;
       break;
     case 1:
-      content = <SessionsTab sessions={sessions} selectedIndex={selectedIndex} />;
+      content = <SessionsTab sessions={sessions} selectedIndex={selectedIndex} loading={loading} />;
       break;
     case 2:
       content = <CreateTab />;

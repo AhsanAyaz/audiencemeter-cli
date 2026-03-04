@@ -57,6 +57,7 @@ interface AppState {
   authEmail: string | null;
   showingSession: string | null;
   running: boolean;
+  loading: boolean;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -128,6 +129,7 @@ function renderDashboard(terminal: Terminal, state: AppState): void {
       stats={state.stats}
       selectedIndex={state.selectedIndex}
       authEmail={state.authEmail}
+      loading={state.loading}
     />
   ));
 }
@@ -281,6 +283,7 @@ export async function startDashboard(): Promise<void> {
     authEmail,
     showingSession: null,
     running: true,
+    loading: true,
   };
 
   // Initial render with empty state (non-blocking)
@@ -483,9 +486,11 @@ export async function startDashboard(): Promise<void> {
         avgEngagement: 0,
       };
 
+      state.loading = false;
       rerender();
     } catch {
-      // API fetch failed -- already showing empty state
+      state.loading = false;
+      rerender();
     }
   })();
 
