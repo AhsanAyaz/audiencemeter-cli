@@ -4,7 +4,7 @@ import { VStack, Box, List, Text, terminalDrawJsx } from 'terminui/jsx';
 import type { JsxNode } from 'terminui/jsx-runtime';
 import { createNodeBackend } from './node-backend.js';
 import { setupKeyboardInput, enterFullScreen, exitFullScreen, type KeypressInfo } from './input.js';
-import { createApiClient, getUserIdFromToken, getUserEmailFromToken } from './api-client.js';
+import { createApiClient, createApiClientWithRefresh, getUserIdFromToken, getUserEmailFromToken, isTokenExpired } from './api-client.js';
 import { Dashboard } from '../components/Dashboard.js';
 import {
   SessionDetail,
@@ -55,9 +55,11 @@ interface AppState {
   };
   selectedIndex: number;
   authEmail: string | null;
+  authExpired: boolean;
   showingSession: string | null;
   running: boolean;
   loading: boolean;
+  error: string | null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -129,7 +131,9 @@ function renderDashboard(terminal: Terminal, state: AppState): void {
       stats={state.stats}
       selectedIndex={state.selectedIndex}
       authEmail={state.authEmail}
+      authExpired={state.authExpired}
       loading={state.loading}
+      error={state.error}
     />
   ));
 }
@@ -272,6 +276,15 @@ export async function startDashboard(): Promise<void> {
   const backend = createNodeBackend();
   const terminal = createTerminal(backend);
 
+  // Check if token is expired before showing status
+  let authExpired = false;
+  try {
+    const token = (await import('./config.js')).getAuthToken();
+    authExpired = isTokenExpired(token);
+  } catch {
+    // no token at all
+  }
+
   // Initialize state
   const state: AppState = {
     selectedTab: 0,
@@ -280,10 +293,12 @@ export async function startDashboard(): Promise<void> {
     total: 0,
     stats: { totalSessions: 0, totalParticipants: 0, avgEngagement: 0 },
     selectedIndex: 0,
-    authEmail,
+    authEmail: authExpired ? null : authEmail,
+    authExpired,
     showingSession: null,
     running: true,
     loading: true,
+    error: null,
   };
 
   // Initial render with empty state (non-blocking)
@@ -421,7 +436,7 @@ export async function startDashboard(): Promise<void> {
 
         try {
           const { authCommand } = await import('../commands/auth.js');
-          const action = state.authEmail ? 'whoami' : 'login';
+          const action = (state.authEmail && !state.authExpired) ? 'whoami' : 'login';
           await authCommand.parseAsync(['node', 'audiencemeter', 'auth', action], { from: 'node' });
         } catch {
           // Command may throw on cancel
@@ -446,10 +461,18 @@ export async function startDashboard(): Promise<void> {
   };
   process.stdout.on('resize', onResize);
 
-  // Fetch sessions asynchronously (non-blocking)
+  // Fetch sessions asynchronously (non-blocking, with token auto-refresh)
   (async () => {
     try {
-      const client = createApiClient();
+      const client = await createApiClientWithRefresh();
+
+      // If token was refreshed, update auth display
+      if (state.authExpired) {
+        state.authExpired = false;
+        state.authEmail = getUserEmailFromToken();
+        state.error = null;
+      }
+
       const queryParams = new URLSearchParams();
       queryParams.set('take', '50');
       queryParams.set('sort', 'createdAt');
@@ -488,8 +511,16 @@ export async function startDashboard(): Promise<void> {
 
       state.loading = false;
       rerender();
-    } catch {
+    } catch (err) {
       state.loading = false;
+      const msg = err instanceof Error ? err.message : 'Failed to load sessions';
+      if (msg.includes('expired') || msg.includes('Not authenticated')) {
+        state.authExpired = true;
+        state.authEmail = null;
+        state.error = 'Session expired. Go to Auth tab and press Enter to re-login.';
+      } else {
+        state.error = msg;
+      }
       rerender();
     }
   })();

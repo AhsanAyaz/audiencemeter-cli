@@ -11,10 +11,14 @@ const config = new Conf({
       type: 'string' as const,
       default: '',
     },
+    refreshToken: {
+      type: 'string' as const,
+      default: '',
+    },
   },
 });
 
-export function getConfig(): Conf {
+export function getConfig(): typeof config {
   return config;
 }
 
@@ -32,6 +36,15 @@ export function setAuthToken(token: string): void {
 
 export function clearAuthToken(): void {
   config.set('authToken', '');
+  config.set('refreshToken', '');
+}
+
+export function getRefreshToken(): string {
+  return config.get('refreshToken') as string;
+}
+
+export function setRefreshToken(token: string): void {
+  config.set('refreshToken', token);
 }
 
 export function getApiUrl(): string {

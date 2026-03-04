@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import http from 'node:http';
 import { URL } from 'node:url';
 import * as p from '@clack/prompts';
-import { setAuthToken, clearAuthToken, getApiUrl } from '../lib/config.js';
+import { setAuthToken, clearAuthToken, getApiUrl, setRefreshToken } from '../lib/config.js';
 import { BRAND, icon } from '../lib/theme.js';
 import { renderJsxToString, getTermWidth } from '../lib/render.js';
 import { KeyValue } from '../components/KeyValue.js';
@@ -41,8 +41,8 @@ authCommand
 .card{text-align:center;padding:2rem;border-radius:12px;background:#171717;border:1px solid #333}</style></head>
 <body><div class="card"><p>Processing authentication...</p></div>
 <script>
-const h=window.location.hash.substring(1);const p=new URLSearchParams(h);const t=p.get('access_token');
-if(t){window.location.href='/token?access_token='+encodeURIComponent(t)}
+const h=window.location.hash.substring(1);const p=new URLSearchParams(h);const t=p.get('access_token');const r=p.get('refresh_token');
+if(t){let u='/token?access_token='+encodeURIComponent(t);if(r)u+='&refresh_token='+encodeURIComponent(r);window.location.href=u}
 else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authentication failed. No token found.</p><p>You can close this tab.</p>'}
 </script></body></html>`);
             return;
@@ -50,7 +50,11 @@ else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authent
 
           if (url.pathname === '/token') {
             const accessToken = url.searchParams.get('access_token');
+            const refreshTokenParam = url.searchParams.get('refresh_token');
             if (accessToken) {
+              if (refreshTokenParam) {
+                setRefreshToken(refreshTokenParam);
+              }
               res.writeHead(200, { 'Content-Type': 'text/html' });
               res.end(`<!DOCTYPE html>
 <html><head><title>${BRAND.name} — Logged In</title>
@@ -111,6 +115,7 @@ else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authent
       }
 
       p.outro('Token stored. You can now use AudienceMeter CLI commands.');
+      process.exit(0);
     } catch (error) {
       s.stop(
         `${icon.cross} Login failed: ${error instanceof Error ? error.message : 'Unknown error'}`

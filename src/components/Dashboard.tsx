@@ -17,7 +17,9 @@ export interface DashboardProps {
   };
   readonly selectedIndex: number;
   readonly authEmail: string | null;
+  readonly authExpired?: boolean;
   readonly loading?: boolean;
+  readonly error?: string | null;
 }
 
 const TAB_TITLES = ['Dashboard', 'Sessions', 'Create', 'Auth'] as const;
@@ -111,20 +113,27 @@ function CreateTab() {
   );
 }
 
-function AuthTab({ authEmail }: { authEmail: string | null }) {
-  const message = authEmail
-    ? `  ${icon.check} Logged in as ${authEmail}`
-    : `  ${icon.cross} Not logged in. Press Enter to login.`;
-  const color = authEmail ? BRAND_COLORS.green : BRAND_COLORS.yellow;
+function AuthTab({ authEmail, authExpired }: { authEmail: string | null; authExpired?: boolean }) {
+  if (authExpired) {
+    return (
+      <Box border borderType="rounded" title=" Authentication ">
+        <Text fg={BRAND_COLORS.yellow}>{`  ${icon.cross} Session expired. Press Enter to re-login.`}</Text>
+      </Box>
+    );
+  }
 
   return (
     <Box border borderType="rounded" title=" Authentication ">
-      <Text fg={color}>{message}</Text>
+      <Text fg={authEmail ? BRAND_COLORS.green : BRAND_COLORS.yellow}>
+        {authEmail
+          ? `  ${icon.check} Logged in as ${authEmail}`
+          : `  ${icon.cross} Not logged in. Press Enter to login.`}
+      </Text>
     </Box>
   );
 }
 
-export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail, loading }: DashboardProps) {
+export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail, authExpired, loading, error }: DashboardProps) {
   let content;
   switch (selectedTab) {
     case 0:
@@ -137,10 +146,22 @@ export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEma
       content = <CreateTab />;
       break;
     case 3:
-      content = <AuthTab authEmail={authEmail} />;
+      content = <AuthTab authEmail={authEmail} authExpired={authExpired} />;
       break;
     default:
       content = <DashboardTab sessions={sessions} stats={stats} selectedIndex={selectedIndex} />;
+  }
+
+  if (error) {
+    return (
+      <VStack constraints={[lengthConstraint(1), lengthConstraint(3), lengthConstraint(1), fillConstraint(1), lengthConstraint(1)]}>
+        <Header />
+        <TabBar titles={[...TAB_TITLES]} selected={selectedTab} />
+        <Text fg={BRAND_COLORS.yellow} align="center">{`${icon.cross} ${error}`}</Text>
+        {content}
+        <ShortcutBar shortcuts={SHORTCUTS} />
+      </VStack>
+    );
   }
 
   return (
