@@ -194,8 +194,8 @@ Auth tokens are stored locally via [conf](https://github.com/sindresorhus/conf).
 
 ## Links
 
-- [AudienceMeter](https://audiencemeter.pro) -- Web app
-- [app.audiencemeter.pro](https://app.audiencemeter.pro) -- Speaker dashboard
+- [AudienceMeter](https://audiencemeter.pro) -- Home page
+- [app.audiencemeter.pro](https://app.audiencemeter.pro) -- Web Dashboard (Speakers)
 
 ## License
 

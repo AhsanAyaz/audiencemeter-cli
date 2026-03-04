@@ -3,6 +3,27 @@
   "version": "0.1.0",
   "description": "AudienceMeter CLI - Beautiful terminal UI for managing speaker feedback sessions",
   "type": "module",
+  "license": "MIT",
+  "author": "Ahsan Ayaz <ahsan.ubitian@gmail.com>",
+  "homepage": "https://audiencemeter.pro",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AhsanAyaz/audiencemeter-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AhsanAyaz/audiencemeter-cli/issues"
+  },
+  "keywords": [
+    "audiencemeter",
+    "cli",
+    "speaker",
+    "feedback",
+    "terminal",
+    "tui",
+    "audience",
+    "sessions",
+    "analytics"
+  ],
   "bin": {
     "audiencemeter": "./bin/audiencemeter.js"
   },
@@ -11,6 +32,9 @@
     "dist/",
     "images/"
   ],
+  "scripts": {
+    "build": "npx tsup"
+  },
   "publishConfig": {
     "access": "public"
   },
