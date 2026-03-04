@@ -1,14 +1,13 @@
 import {
   createTestBackendState,
   createTestBackend,
+  testBackendToString,
   createTerminal,
   terminalDraw,
-  testBackendCellAt,
   createGauge,
   createLineGauge,
   createSparkline,
   createTable,
-  createTableState,
   createTableCell,
   createRow,
   createBarChart,
@@ -24,49 +23,11 @@ import {
   renderGauge,
   renderLineGauge,
   renderSparkline,
-  renderStatefulTable,
+  renderTable,
   renderBarChart,
   frameRenderWidget,
-  frameRenderStatefulWidget,
   type Constraint,
 } from 'terminui';
-
-// ─── ANSI Color Conversion ─────────────────────────────────────────
-
-interface CellColor {
-  type: 'rgb' | 'indexed' | 'reset';
-  r?: number;
-  g?: number;
-  b?: number;
-  index?: number;
-}
-
-function fgAnsi(c: CellColor | undefined): string {
-  if (!c || c.type === 'reset') return '';
-  if (c.type === 'rgb') return `\x1b[38;2;${c.r};${c.g};${c.b}m`;
-  if (c.type === 'indexed') return `\x1b[38;5;${c.index}m`;
-  return '';
-}
-
-function bgAnsi(c: CellColor | undefined): string {
-  if (!c || c.type === 'reset') return '';
-  if (c.type === 'rgb') return `\x1b[48;2;${c.r};${c.g};${c.b}m`;
-  if (c.type === 'indexed') return `\x1b[48;5;${c.index}m`;
-  return '';
-}
-
-function modAnsi(mod: number | undefined): string {
-  if (!mod) return '';
-  let s = '';
-  if (mod & 1) s += '\x1b[1m';   // Bold
-  if (mod & 2) s += '\x1b[2m';   // Dim
-  if (mod & 4) s += '\x1b[3m';   // Italic
-  if (mod & 8) s += '\x1b[4m';   // Underline
-  if (mod & 64) s += '\x1b[7m';  // Reversed
-  return s;
-}
-
-const RESET = '\x1b[0m';
 
 // ─── Render Pipeline ────────────────────────────────────────────────
 
@@ -79,49 +40,7 @@ function renderToString(
   const backend = createTestBackend(state);
   const terminal = createTerminal(backend);
   terminalDraw(terminal, drawFn);
-
-  const lines: string[] = [];
-  for (let y = 0; y < height; y++) {
-    let line = '';
-    let hasStyle = false;
-
-    for (let x = 0; x < width; x++) {
-      const cell = testBackendCellAt(state, x, y) as {
-        symbol: string;
-        fg?: CellColor;
-        bg?: CellColor;
-        modifier?: number;
-      } | undefined;
-
-      if (!cell) {
-        if (hasStyle) { line += RESET; hasStyle = false; }
-        line += ' ';
-        continue;
-      }
-
-      const fg = fgAnsi(cell.fg);
-      const bg = bgAnsi(cell.bg);
-      const mod = modAnsi(cell.modifier);
-      const style = fg + bg + mod;
-
-      if (style) {
-        if (hasStyle) line += RESET;
-        line += style + cell.symbol;
-        hasStyle = true;
-      } else {
-        if (hasStyle) { line += RESET; hasStyle = false; }
-        line += cell.symbol;
-      }
-    }
-
-    if (hasStyle) line += RESET;
-    lines.push(line.trimEnd());
-  }
-
-  while (lines.length > 0 && stripAnsi(lines[lines.length - 1]!).trim() === '') {
-    lines.pop();
-  }
-  return lines.join('\n');
+  return testBackendToString(state);
 }
 
 function getTermWidth(): number {
@@ -154,15 +73,13 @@ export function tuiTable(
     return lengthConstraint(col.width || 15);
   });
 
-  const tc = (s: string) => createTableCell(rawText(s));
-
   // Styled header row
   const headerStyle = styleFg(createStyle(), CYAN);
   const headerRow = createRow(
     columns.map((c) => createTableCell(rawText(c.header), headerStyle))
   );
 
-  const dataRows = rows.map((r) => createRow(r.map((cell) => tc(cell))));
+  const dataRows = rows.map((r) => createRow(r));
 
   const tableHeight = rows.length + (title ? 4 : 2);
 
@@ -175,19 +92,14 @@ export function tuiTable(
           block: blockBordered({
             titles: [createTitle(` ${title} `)],
             style: borderStyle,
+            borderType: 'rounded',
           }),
         }
       : {}),
   });
 
-  const tableState = createTableState();
   return renderToString(termW, tableHeight, (frame) => {
-    frameRenderStatefulWidget(
-      frame,
-      renderStatefulTable(table),
-      frame.area,
-      tableState
-    );
+    frameRenderWidget(frame, renderTable(table), frame.area);
   });
 }
 
@@ -210,6 +122,7 @@ export function tuiGauge(
       block: blockBordered({
         titles: [createTitle(` ${title} `)],
         style: borderStyle,
+        borderType: 'rounded',
       }),
     });
     frameRenderWidget(frame, renderGauge(gauge), frame.area);
@@ -231,6 +144,7 @@ export function tuiLineGauge(
       block: blockBordered({
         titles: [createTitle(` ${title} `)],
         style: borderStyle,
+        borderType: 'rounded',
       }),
     });
     frameRenderWidget(frame, renderLineGauge(gauge), frame.area);
@@ -255,6 +169,7 @@ export function tuiSparkline(
       block: blockBordered({
         titles: [createTitle(` ${title} `)],
         style: borderStyle,
+        borderType: 'rounded',
       }),
     });
     frameRenderWidget(frame, renderSparkline(sparkline), frame.area);
@@ -284,6 +199,7 @@ export function tuiBarChart(
       block: blockBordered({
         titles: [createTitle(` ${title} `)],
         style: borderStyle,
+        borderType: 'rounded',
       }),
     });
     frameRenderWidget(frame, renderBarChart(chart), frame.area);
