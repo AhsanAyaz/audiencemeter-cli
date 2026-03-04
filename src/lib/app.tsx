@@ -12,6 +12,7 @@ import {
   type SessionDetailMetrics,
   type TimelineBucket,
 } from '../components/SessionDetail.js';
+import { ShortcutBar } from '../components/ShortcutBar.js';
 import type { SessionRow } from '../components/SessionTable.js';
 import { BRAND_COLORS, icon } from './theme.js';
 import { fillConstraint, lengthConstraint, createStyle, Modifier } from 'terminui';
@@ -139,14 +140,21 @@ function renderSessionDetail(
   analysis: Record<string, unknown> | null,
   status: string,
 ): void {
+  const detailShortcuts = [
+    { key: 'Esc/q', label: 'back' },
+  ];
+
   terminalDrawJsx(terminal, (
-    <SessionDetail
-      session={session}
-      metrics={metrics}
-      timeline={timeline}
-      analysis={analysis}
-      status={status}
-    />
+    <VStack constraints={[fillConstraint(1), lengthConstraint(1)]}>
+      <SessionDetail
+        session={session}
+        metrics={metrics}
+        timeline={timeline}
+        analysis={analysis}
+        status={status}
+      />
+      <ShortcutBar shortcuts={detailShortcuts} />
+    </VStack>
   ));
 }
 
@@ -275,49 +283,7 @@ export async function startDashboard(): Promise<void> {
     running: true,
   };
 
-  // Fetch sessions
-  try {
-    const client = createApiClient();
-    const queryParams = new URLSearchParams();
-    queryParams.set('take', '50');
-    queryParams.set('sort', 'createdAt');
-    queryParams.set('order', 'desc');
-
-    const response = await client.get<SessionsResponse | SessionSummary[]>(
-      `/users/${userId}/sessions?${queryParams.toString()}`
-    );
-
-    const sessions: SessionSummary[] = Array.isArray(response)
-      ? response
-      : response?.data || [];
-    const total = Array.isArray(response)
-      ? sessions.length
-      : response?.total || sessions.length;
-
-    state.rawSessions = sessions;
-    state.sessions = toSessionRows(sessions);
-    state.total = total;
-
-    // Calculate stats
-    let totalParticipants = 0;
-    for (const s of sessions) {
-      const raw = s as Record<string, unknown>;
-      const count = (raw._count as Record<string, unknown> | undefined)?.attendees
-        ?? raw.participantCount
-        ?? 0;
-      totalParticipants += Number(count) || 0;
-    }
-
-    state.stats = {
-      totalSessions: total,
-      totalParticipants,
-      avgEngagement: 0,
-    };
-  } catch {
-    // API fetch failed -- show dashboard with empty state
-  }
-
-  // Initial render
+  // Initial render with empty state (non-blocking)
   renderDashboard(terminal, state);
 
   // Session detail state
@@ -476,6 +442,52 @@ export async function startDashboard(): Promise<void> {
     rerender();
   };
   process.stdout.on('resize', onResize);
+
+  // Fetch sessions asynchronously (non-blocking)
+  (async () => {
+    try {
+      const client = createApiClient();
+      const queryParams = new URLSearchParams();
+      queryParams.set('take', '50');
+      queryParams.set('sort', 'createdAt');
+      queryParams.set('order', 'desc');
+
+      const response = await client.get<SessionsResponse | SessionSummary[]>(
+        `/users/${userId}/sessions?${queryParams.toString()}`
+      );
+
+      const sessions: SessionSummary[] = Array.isArray(response)
+        ? response
+        : response?.data || [];
+      const total = Array.isArray(response)
+        ? sessions.length
+        : response?.total || sessions.length;
+
+      state.rawSessions = sessions;
+      state.sessions = toSessionRows(sessions);
+      state.total = total;
+
+      // Calculate stats
+      let totalParticipants = 0;
+      for (const s of sessions) {
+        const raw = s as Record<string, unknown>;
+        const count = (raw._count as Record<string, unknown> | undefined)?.attendees
+          ?? raw.participantCount
+          ?? 0;
+        totalParticipants += Number(count) || 0;
+      }
+
+      state.stats = {
+        totalSessions: total,
+        totalParticipants,
+        avgEngagement: 0,
+      };
+
+      rerender();
+    } catch {
+      // API fetch failed -- already showing empty state
+    }
+  })();
 
   // Wait until the user quits
   return new Promise<void>((resolve) => {

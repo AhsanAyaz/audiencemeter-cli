@@ -115,7 +115,7 @@ function AuthTab({ authEmail }: { authEmail: string | null }) {
   const color = authEmail ? BRAND_COLORS.green : BRAND_COLORS.yellow;
 
   return (
-    <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Authentication ">
+    <Box border borderType="rounded" title=" Authentication ">
       <Text fg={color}>{message}</Text>
     </Box>
   );
