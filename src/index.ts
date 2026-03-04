@@ -5,7 +5,7 @@ import { createCommand } from './commands/create.js';
 import { listCommand } from './commands/list.js';
 import { showCommand } from './commands/show.js';
 import { deleteCommand } from './commands/delete.js';
-import { color, icon, BRAND } from './lib/theme.js';
+import { icon, BRAND } from './lib/theme.js';
 
 const program = new Command();
 
@@ -23,15 +23,14 @@ program.addCommand(listCommand);
 program.addCommand(showCommand);
 program.addCommand(deleteCommand);
 
-// ── Interactive mode (no args) ─────────────────────────────────────
+// -- Interactive mode (no args) -----------------------------------------
 
 async function interactiveMode(): Promise<void> {
   console.log();
   console.log(
-    color.brandBold(`  ${icon.sparkle} ${BRAND.name}`) +
-      color.dim(` v${BRAND.version}`)
+    `  ${icon.sparkle} ${BRAND.name} v${BRAND.version}`
   );
-  console.log(color.dim(`  ${BRAND.tagline}`));
+  console.log(`  ${BRAND.tagline}`);
   console.log();
 
   const action = await p.select({
@@ -66,7 +65,7 @@ async function interactiveMode(): Promise<void> {
   });
 
   if (p.isCancel(action)) {
-    p.outro(color.dim('Goodbye!'));
+    p.outro('Goodbye!');
     return;
   }
 
@@ -88,7 +87,7 @@ async function interactiveMode(): Promise<void> {
         },
       });
       if (p.isCancel(sessionId)) {
-        p.outro(color.dim('Cancelled.'));
+        p.outro('Cancelled.');
         return;
       }
       await program.parseAsync([
@@ -109,7 +108,7 @@ async function interactiveMode(): Promise<void> {
         },
       });
       if (p.isCancel(sessionId)) {
-        p.outro(color.dim('Cancelled.'));
+        p.outro('Cancelled.');
         return;
       }
       await program.parseAsync([
@@ -131,7 +130,7 @@ async function interactiveMode(): Promise<void> {
         ],
       });
       if (p.isCancel(authAction)) {
-        p.outro(color.dim('Cancelled.'));
+        p.outro('Cancelled.');
         return;
       }
       await program.parseAsync([

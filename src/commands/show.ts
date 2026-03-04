@@ -1,8 +1,14 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
 import { createApiClient } from '../lib/api-client.js';
-import { color, icon, statusStyle } from '../lib/theme.js';
-import { tuiKeyValue, tuiGauge, tuiLineGauge, tuiSparkline, tuiBarChart } from '../lib/tui.js';
+import { icon } from '../lib/theme.js';
+import { renderJsxToString, getTermWidth } from '../lib/render.js';
+import {
+  SessionDetail,
+  type SessionDetailSession,
+  type SessionDetailMetrics,
+  type TimelineBucket,
+} from '../components/SessionDetail.js';
 
 interface Session {
   id?: string;
@@ -20,14 +26,6 @@ interface Metrics {
   totalParticipants?: number;
   engagementRate?: number;
   feedbackCompletionRate?: number;
-  [key: string]: unknown;
-}
-
-interface TimelineBucket {
-  minute: number;
-  positive: number;
-  negative: number;
-  pace: number;
   [key: string]: unknown;
 }
 
@@ -94,7 +92,7 @@ export const showCommand = new Command('show')
 
       s.stop();
 
-      // ── JSON output ─────────────────────────────────────
+      // -- JSON output ------------------------------------------------
       if (options.json) {
         const output = {
           ...session,
@@ -106,153 +104,104 @@ export const showCommand = new Command('show')
         return;
       }
 
-      // ── Rich output ─────────────────────────────────────
+      // -- Rich JSX output ------------------------------------------------
       const status = getSessionStatus(session);
 
-      console.log();
-      console.log(
-        `  ${color.brandBold(session.name || 'Untitled Session')}  ${statusStyle(status)}`
-      );
-      console.log();
-
-      // Session info
-      console.log(
-        tuiKeyValue([
-          ['PIN', color.pin(session.pin || '--')],
-          [
-            'Date',
-            session.date
-              ? new Date(session.date).toLocaleString()
-              : session.createdAt
-                ? new Date(session.createdAt).toLocaleString()
-                : '--',
-          ],
-          [
-            'Duration',
-            session.durationMinutes
-              ? `${session.durationMinutes} minutes`
-              : '--',
-          ],
-          ...(session.id
-            ? [['ID', color.dim(session.id)] as [string, string]]
-            : []),
-        ])
+      // Calculate height based on content
+      let height = 3; // header + spacing
+      const infoPairCount = 3 + (session.id ? 1 : 0);
+      const hasMetrics = metrics && (
+        (metrics.engagementRate !== undefined && metrics.engagementRate > 0) ||
+        (metrics.feedbackCompletionRate !== undefined && metrics.feedbackCompletionRate > 0) ||
+        (metrics.totalParticipants !== undefined)
       );
 
-      // ── Metrics gauges ──────────────────────────────────
-      if (metrics) {
-        console.log();
-
-        if (metrics.totalParticipants !== undefined) {
-          p.log.info(
-            `${icon.session} ${color.bold(String(metrics.totalParticipants))} participants`
-          );
-        }
-
-        if (
-          metrics.engagementRate !== undefined &&
-          metrics.engagementRate > 0
-        ) {
-          console.log(
-            tuiGauge(
-              metrics.engagementRate / 100,
-              `Engagement ${metrics.engagementRate}%`
-            )
-          );
-        }
-
-        if (
-          metrics.feedbackCompletionRate !== undefined &&
-          metrics.feedbackCompletionRate > 0
-        ) {
-          console.log(
-            tuiLineGauge(
-              metrics.feedbackCompletionRate / 100,
-              `Feedback ${metrics.feedbackCompletionRate}%`
-            )
-          );
-        }
+      if (hasMetrics) {
+        const metricsH = 1
+          + (metrics!.totalParticipants !== undefined ? 1 : 0)
+          + (metrics!.engagementRate !== undefined && metrics!.engagementRate! > 0 ? 3 : 0)
+          + (metrics!.feedbackCompletionRate !== undefined && metrics!.feedbackCompletionRate! > 0 ? 3 : 0);
+        height += Math.max(infoPairCount + 2, metricsH + 2);
+      } else {
+        height += infoPairCount + 2;
       }
 
-      // ── Reaction timeline sparkline ─────────────────────
-      if (timeline.length > 0) {
-        const positiveData = timeline.map((b) => b.positive || 0);
-        if (positiveData.some((v) => v > 0)) {
-          console.log();
-          console.log(tuiSparkline(positiveData, 'Reactions Over Time'));
-        }
-
-        // Reaction summary bar chart
-        const totalPositive = timeline.reduce((sum, b) => sum + (b.positive || 0), 0);
-        const totalNegative = timeline.reduce((sum, b) => sum + (b.negative || 0), 0);
-        if (totalPositive > 0 || totalNegative > 0) {
-          console.log(
-            tuiBarChart(
-              [
-                { label: 'Positive', value: totalPositive },
-                { label: 'Negative', value: totalNegative },
-              ],
-              'Reaction Summary'
-            )
-          );
-        }
+      // Timeline sparkline
+      const positiveData = timeline.map((b) => b.positive || 0);
+      if (positiveData.some((v) => v > 0)) {
+        height += 5;
       }
 
-      // ── AI Analysis summary ─────────────────────────────
+      // Bar chart
+      const totalPositive = timeline.reduce((sum, b) => sum + (b.positive || 0), 0);
+      const totalNegative = timeline.reduce((sum, b) => sum + (b.negative || 0), 0);
+      if (totalPositive > 0 || totalNegative > 0) {
+        const maxVal = Math.max(totalPositive, totalNegative, 1);
+        height += Math.max(8, maxVal + 4);
+      }
+
+      // AI Analysis
       if (analysis && typeof analysis === 'object') {
-        const summary =
-          (analysis.summary as string) ||
-          (analysis.feedbackSummary as string) ||
-          '';
+        const summary = (analysis.summary as string) || (analysis.feedbackSummary as string) || '';
         if (summary) {
-          console.log();
-          p.note(summary, `${icon.sparkle} AI Analysis`);
+          height += Math.ceil(summary.length / 70) + 2;
         }
-
-        // Show coaching insights if available
         const insights = analysis.coachingInsights as string[] | undefined;
         if (insights && insights.length > 0) {
-          console.log();
-          p.log.info(color.bold('Coaching Insights:'));
-          for (const insight of insights.slice(0, 3)) {
-            console.log(`  ${color.info(icon.arrow)} ${insight}`);
-          }
+          height += Math.min(insights.length, 3) + 2;
         }
       }
 
-      // ── Questions ───────────────────────────────────────
+      // Questions
       if (session.questions && session.questions.length > 0) {
-        console.log();
-        p.log.info(color.bold('Rating Criteria:'));
-        for (const q of session.questions) {
-          console.log(`  ${color.dim(icon.dot)} [${q.type}] ${q.label}`);
-        }
+        height += session.questions.length + 2;
       }
 
-      // ── Links ───────────────────────────────────────────
+      // Links
       if (session.links && session.links.length > 0) {
-        console.log();
-        p.log.info(color.bold('Links:'));
-        for (const link of session.links) {
-          console.log(`  ${color.dim(icon.dot)} ${link.label}: ${color.url(link.url)}`);
-        }
+        height += session.links.length + 2;
       }
 
-      // ── Join URL ────────────────────────────────────────
+      // Join URL
       if (session.pin) {
-        console.log();
-        p.note(
-          color.url(
-            `https://app.audiencemeter.pro/s/${session.pin}`
-          ),
-          'Join URL'
-        );
+        height += 3;
       }
+
+      const sessionData: SessionDetailSession = {
+        id: session.id,
+        name: session.name,
+        pin: session.pin,
+        date: session.date,
+        durationMinutes: session.durationMinutes,
+        createdAt: session.createdAt,
+        questions: session.questions,
+        links: session.links,
+      };
+
+      const metricsData: SessionDetailMetrics | null = metrics
+        ? {
+            totalParticipants: metrics.totalParticipants,
+            engagementRate: metrics.engagementRate,
+            feedbackCompletionRate: metrics.feedbackCompletionRate,
+          }
+        : null;
+
+      console.log();
+      const output = renderJsxToString(
+        getTermWidth(),
+        height,
+        SessionDetail({
+          session: sessionData,
+          metrics: metricsData,
+          timeline,
+          analysis,
+          status,
+        })
+      );
+      console.log(output);
     } catch (error) {
       s.stop(
-        color.error(
-          `${icon.cross} Failed to fetch session: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+        `${icon.cross} Failed to fetch session: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       if (
         error instanceof Error &&

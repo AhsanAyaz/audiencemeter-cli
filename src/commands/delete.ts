@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
 import { createApiClient } from '../lib/api-client.js';
-import { color, icon } from '../lib/theme.js';
+import { icon } from '../lib/theme.js';
 
 export const deleteCommand = new Command('delete')
   .alias('rm')
@@ -28,11 +28,11 @@ export const deleteCommand = new Command('delete')
       // Confirm deletion unless --force
       if (!options.force) {
         const confirmed = await p.confirm({
-          message: `Delete session "${color.bold(sessionName)}"? This cannot be undone.`,
+          message: `Delete session "${sessionName}"? This cannot be undone.`,
         });
 
         if (p.isCancel(confirmed) || !confirmed) {
-          p.log.info(color.dim('Cancelled.'));
+          p.log.info('Cancelled.');
           return;
         }
       }
@@ -42,7 +42,7 @@ export const deleteCommand = new Command('delete')
 
       await client.delete(`/sessions/${sessionId}`);
 
-      s.stop(color.success(`${icon.check} Session "${sessionName}" deleted.`));
+      s.stop(`${icon.check} Session "${sessionName}" deleted.`);
     } catch (error) {
       p.log.error(
         `Failed to delete session: ${error instanceof Error ? error.message : 'Unknown error'}`

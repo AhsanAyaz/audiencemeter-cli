@@ -3,8 +3,9 @@ import http from 'node:http';
 import { URL } from 'node:url';
 import * as p from '@clack/prompts';
 import { setAuthToken, clearAuthToken, getApiUrl } from '../lib/config.js';
-import { color, icon, BRAND } from '../lib/theme.js';
-import { tuiKeyValue } from '../lib/tui.js';
+import { BRAND, icon } from '../lib/theme.js';
+import { renderJsxToString, getTermWidth } from '../lib/render.js';
+import { KeyValue } from '../components/KeyValue.js';
 
 const SUPABASE_URL = 'https://gflvvytymdmrbjpmymhb.supabase.co';
 
@@ -16,7 +17,7 @@ authCommand
   .command('login')
   .description('Log in via browser (Google OAuth)')
   .action(async () => {
-    p.intro(color.brandBold(`${BRAND.name} — Login`));
+    p.intro(`${BRAND.name} -- Login`);
 
     const s = p.spinner();
     s.start('Starting local auth server...');
@@ -98,7 +99,7 @@ else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authent
       });
 
       setAuthToken(token);
-      s.stop(color.success(`${icon.check} Logged in successfully!`));
+      s.stop(`${icon.check} Logged in successfully!`);
 
       // Show user info
       const payload = JSON.parse(
@@ -106,15 +107,13 @@ else{document.querySelector('.card').innerHTML='<p style="color:#f87171">Authent
       ) as { email?: string };
 
       if (payload.email) {
-        p.log.info(`Signed in as ${color.bold(payload.email)}`);
+        p.log.info(`Signed in as ${payload.email}`);
       }
 
       p.outro('Token stored. You can now use AudienceMeter CLI commands.');
     } catch (error) {
       s.stop(
-        color.error(
-          `${icon.cross} Login failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+        `${icon.cross} Login failed: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       process.exit(1);
     }
@@ -141,13 +140,18 @@ authCommand
         Buffer.from(token.split('.')[1]!, 'base64').toString()
       ) as { email?: string; sub?: string };
 
-      console.log(
-        tuiKeyValue([
-          ['Email', color.bold(payload.email || 'unknown')],
-          ['User ID', color.dim(payload.sub || 'unknown')],
-          ['API URL', color.dim(apiUrl)],
-        ])
+      const output = renderJsxToString(
+        getTermWidth(),
+        3,
+        KeyValue({
+          pairs: [
+            ['Email', payload.email || 'unknown'],
+            ['User ID', payload.sub || 'unknown'],
+            ['API URL', apiUrl],
+          ],
+        })
       );
+      console.log(output);
     } catch (error) {
       if (
         error instanceof Error &&

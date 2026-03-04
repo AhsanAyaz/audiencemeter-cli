@@ -6,8 +6,9 @@ import {
   getTemplate,
   getTemplateNames,
 } from '../lib/templates.js';
-import { color, icon, BRAND } from '../lib/theme.js';
-import { tuiKeyValue } from '../lib/tui.js';
+import { BRAND, icon } from '../lib/theme.js';
+import { renderJsxToString, getTermWidth } from '../lib/render.js';
+import { KeyValue } from '../components/KeyValue.js';
 
 interface Project {
   id: string;
@@ -32,11 +33,11 @@ export const createCommand = new Command('create')
       !options.json && process.stdout.isTTY && !options.template;
 
     if (isInteractive) {
-      p.intro(color.brandBold(`${BRAND.name} — Create Session`));
+      p.intro(`${BRAND.name} -- Create Session`);
     }
 
     try {
-      // ── Template selection ────────────────────────────────
+      // -- Template selection ----------------------------------------
       let templateName: string = options.template;
 
       if (!templateName) {
@@ -71,7 +72,7 @@ export const createCommand = new Command('create')
         process.exit(1);
       }
 
-      // ── Project name ──────────────────────────────────────
+      // -- Project name ------------------------------------------------
       let projectName: string = options.project;
 
       if (!projectName && isInteractive) {
@@ -95,7 +96,7 @@ export const createCommand = new Command('create')
         process.exit(1);
       }
 
-      // ── Session name ──────────────────────────────────────
+      // -- Session name ------------------------------------------------
       let sessionName: string = options.name;
 
       if (!sessionName && isInteractive) {
@@ -114,7 +115,7 @@ export const createCommand = new Command('create')
 
       sessionName = sessionName || projectName;
 
-      // ── Duration ──────────────────────────────────────────
+      // -- Duration -----------------------------------------------
       let duration: number = options.duration || template.durationMinutes;
 
       if (!options.duration && isInteractive) {
@@ -135,12 +136,12 @@ export const createCommand = new Command('create')
         duration = parseInt(input, 10);
       }
 
-      // ── Date ──────────────────────────────────────────────
+      // -- Date -----------------------------------------------
       const sessionDate = options.date
         ? new Date(options.date).toISOString()
         : new Date().toISOString();
 
-      // ── Create session ────────────────────────────────────
+      // -- Create session -----------------------------------------
       const s = p.spinner();
       s.start('Creating session...');
 
@@ -193,31 +194,34 @@ export const createCommand = new Command('create')
         unknown
       >;
 
-      s.stop(color.success(`${icon.check} Session created!`));
+      s.stop(`${icon.check} Session created!`);
 
       if (options.json) {
         console.log(JSON.stringify(session, null, 2));
       } else {
+        const pairs: [string, string][] = [
+          ['Name', String(session.name || sessionName)],
+          ['PIN', String(session.pin || '')],
+          ['Template', templateName],
+          ['Duration', `${duration} minutes`],
+          ['Date', new Date(sessionDate).toLocaleString()],
+        ];
+        if (session.id) {
+          pairs.push(['ID', String(session.id)]);
+        }
+
         console.log();
-        console.log(
-          tuiKeyValue([
-            ['Name', color.bold(String(session.name || sessionName))],
-            ['PIN', color.pin(String(session.pin || ''))],
-            ['Template', templateName],
-            ['Duration', `${duration} minutes`],
-            ['Date', new Date(sessionDate).toLocaleString()],
-            ...(session.id
-              ? [['ID', color.dim(String(session.id))] as [string, string]]
-              : []),
-          ])
+        const output = renderJsxToString(
+          getTermWidth(),
+          pairs.length,
+          KeyValue({ pairs })
         );
+        console.log(output);
 
         if (session.pin) {
           console.log();
           p.note(
-            color.url(
-              `https://app.audiencemeter.pro/s/${session.pin}`
-            ),
+            `https://app.audiencemeter.pro/s/${session.pin}`,
             'Join URL'
           );
         }

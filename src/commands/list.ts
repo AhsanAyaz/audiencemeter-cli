@@ -1,8 +1,9 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
 import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
-import { color, icon } from '../lib/theme.js';
-import { tuiTable } from '../lib/tui.js';
+import { icon } from '../lib/theme.js';
+import { renderJsxToString, getTermWidth } from '../lib/render.js';
+import { SessionTable, type SessionRow } from '../components/SessionTable.js';
 
 interface SessionSummary {
   id?: string;
@@ -74,9 +75,7 @@ export const listCommand = new Command('list')
       if (sessions.length === 0) {
         p.log.warn('No sessions found.');
         p.log.info(
-          color.dim(
-            'Create one: audiencemeter create --template talk --project "My Talk"'
-          )
+          'Create one: audiencemeter create --template talk --project "My Talk"'
         );
         return;
       }
@@ -89,14 +88,14 @@ export const listCommand = new Command('list')
       // Build rich table
       const statusDisplay = (status: string) => {
         switch (status) {
-          case 'live': return '\u25cf live';      // ● live
-          case 'ended': return '\u25cb ended';    // ○ ended
-          case 'upcoming': return '\u25d4 soon';  // ◔ soon (shortened to fit 10-width)
+          case 'live': return `${icon.live} live`;
+          case 'ended': return `${icon.ended} ended`;
+          case 'upcoming': return `${icon.upcoming} soon`;
           default: return status;
         }
       };
 
-      const rows = sessions.map((session) => {
+      const rows: SessionRow[] = sessions.map((session) => {
         const date = session.date
           ? new Date(session.date).toLocaleDateString()
           : session.createdAt
@@ -109,33 +108,32 @@ export const listCommand = new Command('list')
 
         const status = getSessionStatus(session);
 
-        return [
-          session.name || '--',
-          session.pin || '--',
-          statusDisplay(status),
+        const raw = session as Record<string, unknown>;
+        const count = (raw._count as Record<string, unknown> | undefined)?.attendees
+          ?? raw.participantCount
+          ?? '--';
+        const participants = String(count);
+
+        return {
+          name: session.name || '--',
+          pin: session.pin || '--',
+          status: statusDisplay(status),
           date,
           duration,
-        ];
+          participants,
+        };
       });
 
-      const tableOutput = tuiTable(
-        [
-          { header: 'Name', fill: true },        // Gets all remaining space
-          { header: 'PIN', width: 7 },            // 5-char PIN + padding
-          { header: 'Status', width: 10 },        // "○ ended" = 7 chars
-          { header: 'Date', width: 12 },           // "12/31/2026" = 10 chars
-          { header: 'Duration', width: 10 },       // "120min" = 6 chars
-        ],
-        rows,
-        `Sessions (${sessions.length} of ${total})`
+      const tableHeight = rows.length + 4; // header + border + rows
+      const output = renderJsxToString(
+        getTermWidth(),
+        tableHeight,
+        SessionTable({ sessions: rows, total })
       );
-
-      console.log(tableOutput);
+      console.log(output);
     } catch (error) {
       s.stop(
-        color.error(
-          `${icon.cross} Failed to list sessions: ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+        `${icon.cross} Failed to list sessions: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
       if (
         error instanceof Error &&
