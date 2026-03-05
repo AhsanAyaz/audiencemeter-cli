@@ -15,6 +15,7 @@ import {
 import { ShortcutBar } from '../components/ShortcutBar.js';
 import type { SessionRow } from '../components/SessionTable.js';
 import { BRAND_COLORS, icon } from './theme.js';
+import { maskPin } from './pin-mask.js';
 import { fillConstraint, lengthConstraint, createStyle, Modifier } from 'terminui';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -171,7 +172,7 @@ function renderInteractiveList(
   selectedIndex: number,
 ): void {
   const listItems = sessionRows.map((s) =>
-    `${icon.session} ${s.name.padEnd(30).slice(0, 30)}  ${s.pin}  ${s.status.padEnd(10).slice(0, 10)}  ${s.date}`
+    `${icon.session} ${s.name.padEnd(30).slice(0, 30)}  ${maskPin(s.pin)}  ${s.status.padEnd(10).slice(0, 10)}  ${s.date}`
   );
 
   const listState: ListState = createListState();

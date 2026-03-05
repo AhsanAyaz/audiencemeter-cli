@@ -1,6 +1,7 @@
 import { Table, Box } from 'terminui/jsx';
 import { fillConstraint, lengthConstraint } from 'terminui';
 import { BRAND_COLORS } from '../lib/theme.js';
+import { maskPin } from '../lib/pin-mask.js';
 
 export interface SessionRow {
   readonly name: string;
@@ -30,7 +31,7 @@ export function SessionTable({ sessions, total }: SessionTableProps) {
 
   const rows = sessions.map((s) => [
     s.name,
-    s.pin,
+    maskPin(s.pin),
     s.status,
     s.date,
     s.duration,

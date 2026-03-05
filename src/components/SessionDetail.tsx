@@ -5,6 +5,7 @@ import type { JsxNode } from 'terminui/jsx-runtime';
 import { BRAND_COLORS, icon } from '../lib/theme.js';
 import { KeyValue } from './KeyValue.js';
 import { MetricsPanel } from './MetricsPanel.js';
+import { maskPin } from '../lib/pin-mask.js';
 
 export interface SessionDetailSession {
   readonly id?: string;
@@ -71,7 +72,7 @@ export function SessionDetail({ session, metrics, timeline, analysis, status }: 
     : '--';
 
   const infoPairs: [string, string][] = [
-    ['PIN', session.pin || '--'],
+    ['PIN', maskPin(session.pin || '--')],
     ['Date', dateStr],
     ['Duration', durationStr],
   ];
@@ -211,7 +212,7 @@ export function SessionDetail({ session, metrics, timeline, analysis, status }: 
   if (session.pin) {
     sections.push(
       <Box border borderType="rounded" fg={BRAND_COLORS.dimCyan} title=" Join URL ">
-        <Text bold fg={BRAND_COLORS.cyan}>{`https://app.audiencemeter.pro/s/${session.pin}`}</Text>
+        <Text bold fg={BRAND_COLORS.cyan}>{`https://app.audiencemeter.pro/s/${maskPin(session.pin)}`}</Text>
       </Box>
     );
     sectionConstraints.push(lengthConstraint(3));

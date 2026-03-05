@@ -6,6 +6,7 @@ import { Header } from './Header.js';
 import { TabBar } from './TabBar.js';
 import { ShortcutBar } from './ShortcutBar.js';
 import { SessionTable, type SessionRow } from './SessionTable.js';
+import { maskPin } from '../lib/pin-mask.js';
 
 export interface DashboardProps {
   readonly selectedTab: number;
@@ -39,7 +40,7 @@ function DashboardTab({ sessions, stats, selectedIndex, loading }: {
 }) {
   const recent = sessions.slice(0, 5);
   const listItems = recent.length > 0
-    ? recent.map((s) => `${icon.session} ${s.name}  ${s.pin}  ${s.status}`)
+    ? recent.map((s) => `${icon.session} ${s.name}  ${maskPin(s.pin)}  ${s.status}`)
     : [loading ? 'Loading sessions...' : 'No sessions yet. Press Tab to go to Create.'];
 
   const listState: ListState = createListState();
@@ -87,7 +88,7 @@ function SessionsTab({ sessions, selectedIndex, loading }: {
   }
 
   const listItems = sessions.map((s) =>
-    `${icon.session} ${s.name.padEnd(30).slice(0, 30)}  ${s.pin}  ${s.status.padEnd(10).slice(0, 10)}  ${s.date}`
+    `${icon.session} ${s.name.padEnd(30).slice(0, 30)}  ${maskPin(s.pin)}  ${s.status.padEnd(10).slice(0, 10)}  ${s.date}`
   );
 
   const listState: ListState = createListState();
