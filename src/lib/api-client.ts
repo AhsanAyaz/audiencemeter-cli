@@ -151,3 +151,61 @@ export function getUserEmailFromToken(): string {
   ) as { email?: string };
   return payload.email || 'unknown';
 }
+
+function getTokenPayload(): {
+  sub: string;
+  email?: string;
+  user_metadata?: {
+    full_name?: string;
+    avatar_url?: string;
+    provider_id?: string;
+  };
+  app_metadata?: { provider?: string };
+} {
+  const token = getAuthToken();
+  return JSON.parse(
+    Buffer.from(token.split('.')[1]!, 'base64').toString()
+  );
+}
+
+let userEnsured = false;
+
+/**
+ * Ensures a User row exists in the database for the current Supabase auth user.
+ * The web app does this on every dashboard load; the CLI must do it before
+ * creating sessions or other resources that have a FK to User.
+ * Cached per process so repeated calls are no-ops.
+ */
+export async function ensureUserExists(client: ApiClient): Promise<void> {
+  if (userEnsured) return;
+
+  const payload = getTokenPayload();
+  const userId = payload.sub;
+
+  const resp = await client.get<{ user: unknown }>(`/users/${userId}`);
+  if (resp.user) {
+    userEnsured = true;
+    return;
+  }
+
+  const meta = payload.user_metadata || {};
+  await client.post('/users', {
+    id: userId,
+    email: payload.email || '',
+    displayName: meta.full_name || payload.email || '',
+    avatarUrl: meta.avatar_url || '',
+    authProvider: payload.app_metadata?.provider || 'google',
+    providerId: meta.provider_id || '',
+  });
+  userEnsured = true;
+}
+
+/**
+ * Creates an API client with token refresh and ensures the user record exists.
+ * Use this as the standard entry point for all authenticated commands.
+ */
+export async function initApiClient(): Promise<ApiClient> {
+  const client = await createApiClientWithRefresh();
+  await ensureUserExists(client);
+  return client;
+}

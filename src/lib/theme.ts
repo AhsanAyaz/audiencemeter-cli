@@ -30,5 +30,5 @@ export const icon = {
 export const BRAND = {
   name: 'AudienceMeter',
   tagline: 'Speaker feedback, beautifully managed',
-  version: '0.1.0',
+  version: '0.1.1',
 };

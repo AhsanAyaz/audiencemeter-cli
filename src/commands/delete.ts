@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
-import { createApiClient } from '../lib/api-client.js';
+import { initApiClient } from '../lib/api-client.js';
 import { icon } from '../lib/theme.js';
 
 export const deleteCommand = new Command('delete')
@@ -10,7 +10,7 @@ export const deleteCommand = new Command('delete')
   .option('--force', 'Skip confirmation prompt')
   .action(async (sessionId: string, options) => {
     try {
-      const client = createApiClient();
+      const client = await initApiClient();
 
       // Fetch session details to show name in confirmation
       let sessionName = sessionId;

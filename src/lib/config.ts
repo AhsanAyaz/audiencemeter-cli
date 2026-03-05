@@ -1,7 +1,10 @@
 import Conf from 'conf';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const config = new Conf({
   projectName: 'audiencemeter',
+  projectSuffix: '',
   schema: {
     apiUrl: {
       type: 'string' as const,
@@ -17,6 +20,34 @@ const config = new Conf({
     },
   },
 });
+
+// One-time migration from old config path (audiencemeter-nodejs → audiencemeter)
+(function migrateOldConfig() {
+  const newPath = config.path;
+  const oldPath = path.join(path.dirname(path.dirname(newPath)), 'audiencemeter-nodejs', 'config.json');
+
+  try {
+    if (!fs.existsSync(oldPath)) return;
+    // Only migrate if new config has no auth token (fresh install or first run after update)
+    if (config.get('authToken')) return;
+
+    const oldData = JSON.parse(fs.readFileSync(oldPath, 'utf-8'));
+    if (oldData.authToken) {
+      config.set('authToken', oldData.authToken);
+    }
+    if (oldData.refreshToken) {
+      config.set('refreshToken', oldData.refreshToken);
+    }
+    if (oldData.apiUrl && oldData.apiUrl !== 'https://api.audiencemeter.pro/v1') {
+      config.set('apiUrl', oldData.apiUrl);
+    }
+
+    // Remove old config directory
+    fs.rmSync(path.dirname(oldPath), { recursive: true, force: true });
+  } catch {
+    // Migration is best-effort — don't break startup
+  }
+})();
 
 export function getConfig(): typeof config {
   return config;

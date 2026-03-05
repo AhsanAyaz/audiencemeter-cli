@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
-import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
+import { initApiClient, getUserIdFromToken } from '../lib/api-client.js';
 import { icon } from '../lib/theme.js';
 import { renderJsxToString, getTermWidth } from '../lib/render.js';
 import { SessionTable, type SessionRow } from '../components/SessionTable.js';
@@ -51,7 +51,7 @@ export const listCommand = new Command('list')
     s.start('Fetching sessions...');
 
     try {
-      const client = createApiClient();
+      const client = await initApiClient();
       const userId = getUserIdFromToken();
 
       const queryParams = new URLSearchParams();

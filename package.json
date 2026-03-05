@@ -1,6 +1,6 @@
 {
   "name": "audiencemeter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AudienceMeter CLI - Beautiful terminal UI for managing speaker feedback sessions",
   "type": "module",
   "license": "MIT",
@@ -33,7 +33,8 @@
     "images/"
   ],
   "scripts": {
-    "build": "npx tsup"
+    "build": "npx tsup",
+    "test": "vitest run"
   },
   "publishConfig": {
     "access": "public"
@@ -49,6 +50,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsup": "^8.5.1",
-    "typescript": "5.7.3"
+    "typescript": "5.7.3",
+    "vitest": "^4.0.18"
   }
 }

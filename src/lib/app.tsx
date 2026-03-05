@@ -4,7 +4,7 @@ import { VStack, Box, List, Text, terminalDrawJsx } from 'terminui/jsx';
 import type { JsxNode } from 'terminui/jsx-runtime';
 import { createNodeBackend } from './node-backend.js';
 import { setupKeyboardInput, enterFullScreen, exitFullScreen, type KeypressInfo } from './input.js';
-import { createApiClient, createApiClientWithRefresh, getUserIdFromToken, getUserEmailFromToken, isTokenExpired } from './api-client.js';
+import { createApiClient, initApiClient, getUserIdFromToken, getUserEmailFromToken, isTokenExpired } from './api-client.js';
 import { Dashboard } from '../components/Dashboard.js';
 import {
   SessionDetail,
@@ -464,7 +464,7 @@ export async function startDashboard(): Promise<void> {
   // Fetch sessions asynchronously (non-blocking, with token auto-refresh)
   (async () => {
     try {
-      const client = await createApiClientWithRefresh();
+      const client = await initApiClient();
 
       // If token was refreshed, update auth display
       if (state.authExpired) {

@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
-import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
+import { initApiClient, getUserIdFromToken } from '../lib/api-client.js';
 import { icon } from '../lib/theme.js';
 import { renderJsxToString, getTermWidth } from '../lib/render.js';
 import {
@@ -57,7 +57,7 @@ export const showCommand = new Command('show')
     s.start('Fetching session...');
 
     try {
-      const client = createApiClient();
+      const client = await initApiClient();
 
       // Determine if input looks like a UUID or a PIN
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId);

@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
 import qrcode from 'qrcode-terminal';
-import { createApiClient, getUserIdFromToken } from '../lib/api-client.js';
+import { initApiClient, getUserIdFromToken } from '../lib/api-client.js';
 import {
   TEMPLATES,
   getTemplate,
@@ -181,7 +181,7 @@ export const createCommand = new Command('create')
       const s = p.spinner();
       s.start('Creating session...');
 
-      const client = createApiClient();
+      const client = await initApiClient();
       const userId = getUserIdFromToken();
 
       // Resolve project only if --project flag was passed
