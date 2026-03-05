@@ -21,17 +21,20 @@ export interface DashboardProps {
   readonly authExpired?: boolean;
   readonly loading?: boolean;
   readonly error?: string | null;
+  readonly privacyMode?: boolean;
 }
 
 const TAB_TITLES = ['Dashboard', 'Sessions', 'Create', 'Auth'] as const;
 
-const SHORTCUTS = [
-  { key: 'Tab/1-4', label: 'switch' },
-  { key: 'j/k', label: 'navigate' },
-  { key: 'Enter', label: 'select' },
-  { key: 'p', label: 'pins' },
-  { key: 'Esc/q', label: 'quit' },
-];
+function getShortcuts(privacyMode: boolean) {
+  return [
+    { key: '1-4', label: 'tab' },
+    { key: 'j/k', label: 'navigate' },
+    { key: 'Enter', label: 'select' },
+    { key: 'p', label: privacyMode ? 'privacy on' : 'privacy', active: privacyMode },
+    { key: 'q', label: 'quit' },
+  ];
+}
 
 function DashboardTab({ sessions, stats, selectedIndex, loading }: {
   sessions: readonly SessionRow[];
@@ -135,7 +138,7 @@ function AuthTab({ authEmail, authExpired }: { authEmail: string | null; authExp
   );
 }
 
-export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail, authExpired, loading, error }: DashboardProps) {
+export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEmail, authExpired, loading, error, privacyMode = false }: DashboardProps) {
   let content;
   switch (selectedTab) {
     case 0:
@@ -161,7 +164,7 @@ export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEma
         <TabBar titles={[...TAB_TITLES]} selected={selectedTab} />
         <Text fg={BRAND_COLORS.yellow} align="center">{`${icon.cross} ${error}`}</Text>
         {content}
-        <ShortcutBar shortcuts={SHORTCUTS} />
+        <ShortcutBar shortcuts={getShortcuts(privacyMode)} />
       </VStack>
     );
   }
@@ -171,7 +174,7 @@ export function Dashboard({ selectedTab, sessions, stats, selectedIndex, authEma
       <Header />
       <TabBar titles={[...TAB_TITLES]} selected={selectedTab} />
       {content}
-      <ShortcutBar shortcuts={SHORTCUTS} />
+      <ShortcutBar shortcuts={getShortcuts(privacyMode)} />
     </VStack>
   );
 }

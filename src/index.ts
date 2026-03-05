@@ -5,7 +5,7 @@ import { listCommand } from './commands/list.js';
 import { showCommand } from './commands/show.js';
 import { deleteCommand } from './commands/delete.js';
 import { BRAND } from './lib/theme.js';
-import { getShowPins, setShowPins } from './lib/config.js';
+import { getPrivacyMode, setPrivacyMode } from './lib/config.js';
 
 const program = new Command();
 
@@ -30,15 +30,15 @@ const configCommand = new Command('config')
   .description('Manage CLI preferences');
 
 configCommand
-  .command('show-pins [value]')
-  .description('Get or set PIN visibility (true/false)')
+  .command('privacy [value]')
+  .description('Get or set privacy mode (true/false). When on, PINs are hidden.')
   .action((value?: string) => {
     if (value === undefined) {
-      console.log(`show-pins: ${getShowPins()}`);
+      console.log(`privacy: ${getPrivacyMode()}`);
     } else {
       const boolValue = value === 'true' || value === '1';
-      setShowPins(boolValue);
-      console.log(`show-pins set to ${boolValue}`);
+      setPrivacyMode(boolValue);
+      console.log(`privacy mode ${boolValue ? 'enabled' : 'disabled'}`);
     }
   });
 

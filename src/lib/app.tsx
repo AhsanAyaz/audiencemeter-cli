@@ -15,7 +15,7 @@ import {
 import { ShortcutBar } from '../components/ShortcutBar.js';
 import type { SessionRow } from '../components/SessionTable.js';
 import { BRAND_COLORS, icon } from './theme.js';
-import { maskPin, toggleShowPins } from './pin-mask.js';
+import { maskPin, togglePrivacyMode, getPrivacyMode } from './pin-mask.js';
 import { fillConstraint, lengthConstraint, createStyle, Modifier } from 'terminui';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -135,6 +135,7 @@ function renderDashboard(terminal: Terminal, state: AppState): void {
       authExpired={state.authExpired}
       loading={state.loading}
       error={state.error}
+      privacyMode={getPrivacyMode()}
     />
   ));
 }
@@ -147,9 +148,10 @@ function renderSessionDetail(
   analysis: Record<string, unknown> | null,
   status: string,
 ): void {
+  const privacyOn = getPrivacyMode();
   const detailShortcuts = [
-    { key: 'Esc/q', label: 'back' },
-    { key: 'p', label: 'pins' },
+    { key: 'q', label: 'back' },
+    { key: 'p', label: privacyOn ? 'privacy on' : 'privacy', active: privacyOn },
   ];
 
   terminalDrawJsx(terminal, (
@@ -190,7 +192,12 @@ function renderInteractiveList(
           highlightStyle={createStyle({ fg: BRAND_COLORS.purple, addModifier: Modifier.BOLD })}
         />
       </Box>
-      <Text fg={BRAND_COLORS.dimCyan}>{' j/k: navigate  |  Enter: view  |  p: pins  |  q: quit'}</Text>
+      <ShortcutBar shortcuts={[
+        { key: 'j/k', label: 'navigate' },
+        { key: 'Enter', label: 'view' },
+        { key: 'p', label: getPrivacyMode() ? 'privacy on' : 'privacy', active: getPrivacyMode() },
+        { key: 'q', label: 'quit' },
+      ]} />
     </VStack>
   ));
 }
@@ -341,7 +348,7 @@ export async function startDashboard(): Promise<void> {
     // Showing session detail
     if (state.showingSession) {
       if (key.name === 'p') {
-        toggleShowPins();
+        togglePrivacyMode();
         rerender();
         return;
       }
@@ -454,7 +461,7 @@ export async function startDashboard(): Promise<void> {
 
     // Toggle PIN visibility
     if (key.name === 'p') {
-      toggleShowPins();
+      togglePrivacyMode();
       state.sessions = toSessionRows(state.rawSessions);
       rerender();
       return;
@@ -600,7 +607,7 @@ export async function startInteractiveList(
     // Showing detail
     if (showingDetail) {
       if (key.name === 'p') {
-        toggleShowPins();
+        togglePrivacyMode();
         rerender();
         return;
       }
@@ -659,7 +666,7 @@ export async function startInteractiveList(
 
     // Toggle PIN visibility
     if (key.name === 'p') {
-      toggleShowPins();
+      togglePrivacyMode();
       rerender();
       return;
     }

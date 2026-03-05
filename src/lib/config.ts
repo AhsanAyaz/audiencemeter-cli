@@ -18,9 +18,9 @@ const config = new Conf({
       type: 'string' as const,
       default: '',
     },
-    showPins: {
+    privacyMode: {
       type: 'boolean' as const,
-      default: false,
+      default: true,
     },
   },
 });
@@ -90,10 +90,10 @@ export function setApiUrl(url: string): void {
   config.set('apiUrl', url);
 }
 
-export function getShowPins(): boolean {
-  return config.get('showPins') as boolean;
+export function getPrivacyMode(): boolean {
+  return config.get('privacyMode') as boolean;
 }
 
-export function setShowPins(value: boolean): void {
-  config.set('showPins', value);
+export function setPrivacyMode(value: boolean): void {
+  config.set('privacyMode', value);
 }
