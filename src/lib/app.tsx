@@ -15,7 +15,7 @@ import {
 import { ShortcutBar } from '../components/ShortcutBar.js';
 import type { SessionRow } from '../components/SessionTable.js';
 import { BRAND_COLORS, icon } from './theme.js';
-import { maskPin } from './pin-mask.js';
+import { maskPin, toggleShowPins } from './pin-mask.js';
 import { fillConstraint, lengthConstraint, createStyle, Modifier } from 'terminui';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -149,6 +149,7 @@ function renderSessionDetail(
 ): void {
   const detailShortcuts = [
     { key: 'Esc/q', label: 'back' },
+    { key: 'p', label: 'pins' },
   ];
 
   terminalDrawJsx(terminal, (
@@ -189,7 +190,7 @@ function renderInteractiveList(
           highlightStyle={createStyle({ fg: BRAND_COLORS.purple, addModifier: Modifier.BOLD })}
         />
       </Box>
-      <Text fg={BRAND_COLORS.dimCyan}>{' j/k: navigate  |  Enter: view  |  q: quit'}</Text>
+      <Text fg={BRAND_COLORS.dimCyan}>{' j/k: navigate  |  Enter: view  |  p: pins  |  q: quit'}</Text>
     </VStack>
   ));
 }
@@ -337,8 +338,13 @@ export async function startDashboard(): Promise<void> {
       return;
     }
 
-    // Showing session detail -- Esc/q goes back
+    // Showing session detail
     if (state.showingSession) {
+      if (key.name === 'p') {
+        toggleShowPins();
+        rerender();
+        return;
+      }
       if (key.name === 'escape' || key.name === 'q') {
         state.showingSession = null;
         detailData = null;
@@ -444,6 +450,14 @@ export async function startDashboard(): Promise<void> {
         }
         return;
       }
+    }
+
+    // Toggle PIN visibility
+    if (key.name === 'p') {
+      toggleShowPins();
+      state.sessions = toSessionRows(state.rawSessions);
+      rerender();
+      return;
     }
 
     // Quit
@@ -583,8 +597,13 @@ export async function startInteractiveList(
       return;
     }
 
-    // Showing detail -- Esc/q goes back to list
+    // Showing detail
     if (showingDetail) {
+      if (key.name === 'p') {
+        toggleShowPins();
+        rerender();
+        return;
+      }
       if (key.name === 'escape' || key.name === 'q') {
         showingDetail = false;
         detailData = null;
@@ -635,6 +654,13 @@ export async function startInteractiveList(
           rerender();
         }
       }
+      return;
+    }
+
+    // Toggle PIN visibility
+    if (key.name === 'p') {
+      toggleShowPins();
+      rerender();
       return;
     }
 

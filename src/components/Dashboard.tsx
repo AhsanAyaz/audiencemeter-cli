@@ -29,6 +29,7 @@ const SHORTCUTS = [
   { key: 'Tab/1-4', label: 'switch' },
   { key: 'j/k', label: 'navigate' },
   { key: 'Enter', label: 'select' },
+  { key: 'p', label: 'pins' },
   { key: 'Esc/q', label: 'quit' },
 ];
 
