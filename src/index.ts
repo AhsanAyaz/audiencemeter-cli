@@ -5,6 +5,7 @@ import { listCommand } from './commands/list.js';
 import { showCommand } from './commands/show.js';
 import { deleteCommand } from './commands/delete.js';
 import { BRAND } from './lib/theme.js';
+import { getShowPins, setShowPins } from './lib/config.js';
 
 const program = new Command();
 
@@ -23,6 +24,25 @@ program.addCommand(createCommand);
 program.addCommand(listCommand);
 program.addCommand(showCommand);
 program.addCommand(deleteCommand);
+
+// Config command for CLI preferences
+const configCommand = new Command('config')
+  .description('Manage CLI preferences');
+
+configCommand
+  .command('show-pins [value]')
+  .description('Get or set PIN visibility (true/false)')
+  .action((value?: string) => {
+    if (value === undefined) {
+      console.log(`show-pins: ${getShowPins()}`);
+    } else {
+      const boolValue = value === 'true' || value === '1';
+      setShowPins(boolValue);
+      console.log(`show-pins set to ${boolValue}`);
+    }
+  });
+
+program.addCommand(configCommand);
 
 // Detect if args were passed
 const hasArgs = process.argv.length > 2;

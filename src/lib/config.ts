@@ -18,6 +18,10 @@ const config = new Conf({
       type: 'string' as const,
       default: '',
     },
+    showPins: {
+      type: 'boolean' as const,
+      default: false,
+    },
   },
 });
 
@@ -84,4 +88,12 @@ export function getApiUrl(): string {
 
 export function setApiUrl(url: string): void {
   config.set('apiUrl', url);
+}
+
+export function getShowPins(): boolean {
+  return config.get('showPins') as boolean;
+}
+
+export function setShowPins(value: boolean): void {
+  config.set('showPins', value);
 }
